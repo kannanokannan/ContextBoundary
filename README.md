@@ -49,7 +49,7 @@ It is the technical-layer companion to [**ContextOps**](https://github.com/kanna
 Regulatory obligations are converging on the 2026–2028 window:
 
 - **EU AI Act** — the June 2026 Digital Omnibus amendment deferred High-Risk AI obligations to **December 2, 2027** (standalone Annex III systems) and **August 2, 2028** (AI embedded in Annex I regulated products). Prohibitions and GPAI obligations already apply. Fines up to €35M or 7% of global turnover.
-- **India DPDP Act** — DPDP Rules notified November 2025, legally constituting the Data Protection Board (chair and member appointments underway as of mid-2026). Consent Manager Framework binding by November 2026. Full Data Fiduciary compliance by May 2027.
+- **India DPDP Act** — DPDP Rules notified November 2025, legally constituting the Data Protection Board (no Chairperson or Members appointed as of November 2026). Consent Manager provisions in force since November 13, 2026. Remaining Data Fiduciary obligations apply from May 13, 2027.
 - **GDPR cross-border enforcement** — Regulation (EU) 2025/2518 in force since January 2026 with 15-day investigation deadlines. €1.2B in fines issued in 2025 alone.
 
 Existing solutions do not close the gap.
