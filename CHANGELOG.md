@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-11-29 — AARM gap analysis refreshed: v1.0 still current; T7 cross-agent propagation added to threat coverage; organisational conformance prerequisites stated; comparator with Microsoft's Agent Governance Toolkit added. Implementation status unchanged.
 - 2026-11-29 — regulatory dates brought current: DPDP Consent Manager provisions in force since 13 November 2026 and Data Protection Board appointments still pending (README, FRAMEWORK); vendor-continuity no longer calls the Digital Omnibus provisional.
 - 2026-09-08 — consulting/: added engagement shapes (duration, effort, acceptance), SOW skeleton, and scoring worksheet; README reframed as a practitioner kit with a delivery record.
 - 2026-07-27 — added runtime maturity ladder for enforcement-point configuration.
