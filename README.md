@@ -40,6 +40,8 @@ A reader building software should start at `boundary-policy-spec.md`. A reader g
 
 See also the scope of automatic enforcement in `FRAMEWORK.md`: the reference mechanism classifies response payloads, not outbound request content.
 
+**Out of scope: the intent-envelope subsystem.** The declared-intent envelopes behind AARM R2/R3 are implemented and tested in `contextboundary-gw`, but no document in this repository specifies their format, issuance, amendment or expiry. They are not a ContextBoundary requirement, and they are out of scope for ContextBoundary 1.0: conforming to ContextBoundary neither requires nor implies them. `boundary-audit-spec.md` §3 already records the gateway's `envelope.amend` event as a divergence on the same grounds. They come into scope only when a normative envelope specification is written and ratified.
+
 It is the technical-layer companion to [**ContextOps**](https://github.com/kannanokannan/ContextOps) (organisational governance) and is consumed by [**Sthala**](https://github.com/kannanokannan/Sthala) (reference implementation for governed runtime placement).
 
 ---
