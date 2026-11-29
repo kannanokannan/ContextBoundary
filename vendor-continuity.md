@@ -45,7 +45,7 @@ June 2026 made this concrete: a government export directive suspended access to 
 
 ## Regulatory note
 
-Export and availability exposure is a moving target. As of mid-2026 the EU AI Act's staged obligations are themselves subject to a provisional Digital Omnibus timeline revision; treat all regulatory dates in this repo as provisional until the corresponding instrument is formally adopted. Continuity Class captures *regulatory availability risk* generally and does not depend on any one jurisdiction's calendar.
+Export and availability exposure is a moving target. The EU AI Act's own calendar has already moved once: the Digital Omnibus (adopted June 2026, in force 27 July 2026) deferred the high-risk obligations. Treat every regulatory date in this repo as a dated snapshot, and check it against the official instrument before relying on it. Continuity Class captures *regulatory availability risk* generally and does not depend on any one jurisdiction's calendar.
 
 ---
 
