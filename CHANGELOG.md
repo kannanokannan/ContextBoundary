@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-11-29 — vendor-tier-matrix: the DPDP, HIPAA and EU AI Act Audit Profile examples are marked as planned for v0.2; only GDPR is specified in v0.1. vendors.md: contribution link fixed.
 - 2026-11-29 — README names the intent-envelope subsystem as out of ContextBoundary 1.0 scope: implemented in the reference gateway, not specified here.
 - 2026-11-29 — AARM gap analysis refreshed: v1.0 still current; T7 cross-agent propagation added to threat coverage; organisational conformance prerequisites stated; comparator with Microsoft's Agent Governance Toolkit added. Implementation status unchanged.
 - 2026-11-29 — regulatory dates brought current: DPDP Consent Manager provisions in force since 13 November 2026 and Data Protection Board appointments still pending (README, FRAMEWORK); vendor-continuity no longer calls the Digital Omnibus provisional.
