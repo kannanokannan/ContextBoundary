@@ -58,7 +58,7 @@ The matrix has rows for pipeline stages and columns for the five Boundary Zones 
 
 ## How Audit Profiles Modify the Matrix
 
-Audit Profiles do not add new zones or new stages. They modify cell values based on the regulation's specific constraints. Examples:
+Audit Profiles do not add new zones or new stages. They modify cell values based on the regulation's specific constraints. Examples below; in v0.1 only the GDPR Profile is specified, and the DPDP, HIPAA and EU AI Act Profiles are planned for v0.2:
 
 - The GDPR Profile changes the Compute Vendor and LLM Vendor cells from "🟡 Conditional" to "❌ Not Permitted" for any personal data crossing into a non-adequacy jurisdiction without SCCs.
 - The DPDP Profile restricts certain Tier III financial data to the Customer Sovereign Zone, regardless of contractual mitigations.
