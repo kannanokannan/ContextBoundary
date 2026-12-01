@@ -56,7 +56,7 @@ Tier I
   - Applies to sovereign data, PII, regulated records, special category data, PHI, confidential records.
 
 Tier II
-  - Anonymised aggregates only, with consent or documented basis.
+  - Anonymised or aggregated only, with consent or contractual basis.
   - Applies to behavioural metrics, derived insights, and transformed payloads that cannot identify a data subject.
 
 Tier III

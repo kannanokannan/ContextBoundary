@@ -5,8 +5,8 @@ Read `CLAUDE.md` before changing this repository. It is the canonical agent brie
 ## Locked Rules
 
 - Use "Egress Tier", not "Privacy Tier".
-- Tier I is most restrictive: data never leaves the system.
-- Tier II permits anonymised aggregates only, with consent or documented basis.
+- Tier I is most restrictive: data never leaves the system by default.
+- Tier II permits anonymised or aggregated data only, with consent or contractual basis.
 - Tier III is least restrictive: explicit per-call API escalation.
 - Do not invert tier numbering.
 - Do not add tool-specific implementation details to `FRAMEWORK.md`; it is a specification, not a product doc.

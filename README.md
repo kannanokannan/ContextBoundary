@@ -66,8 +66,8 @@ ContextBoundary fills exactly that space: an AARM-aligned specification for the 
 
 | Tier | Egress Rule | Applies To |
 |------|-------------|------------|
-| **Tier I** | Never leaves the system | Sovereign data, PII, regulated records |
-| **Tier II** | Anonymised aggregates only, with consent | Behavioural metrics, derived insights |
+| **Tier I** | Never leaves the system by default | Sovereign data, PII, regulated records |
+| **Tier II** | Anonymised or aggregated only, with consent or contractual basis | Behavioural metrics, derived insights |
 | **Tier III** | Explicit per-call API escalation | Public data, sanctioned external lookups |
 
 Every outbound request is tagged before it crosses the boundary. The boundary enforces. The audit trail records.
@@ -106,7 +106,7 @@ Five zones. Four boundary crossings. Three axes of constraint. One diagram that 
 
 | Axis | What it classifies | Established |
 |------|--------------------|-------------|
-| **Egress Tier** | Egress permission: Tier I (never leaves) → Tier II (anonymised, with consent) → Tier III (explicit API escalation) | Yes — codified here |
+| **Egress Tier** | Egress permission: Tier I (never leaves by default) → Tier II (anonymised or aggregated, with consent or contractual basis) → Tier III (explicit API escalation) | Yes — codified here |
 | **Geography / Jurisdiction** | Which regulatory regime governs the flow: GDPR, DPDP, RBI, HIPAA, EU AI Act, LGPD, CCPA, SOC2 | Partially — codified here as Audit Profiles |
 | **Vendor Tier Responsibility** | Which vendor zone operates the workload: Customer, AMS, Product, Compute, LLM | No — ContextBoundary's specific contribution |
 

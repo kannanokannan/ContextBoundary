@@ -26,8 +26,8 @@ A three-zone model (customer, cloud, model) loses the AMS/service vendor distinc
 
 Tier I / II / III maps to three genuinely different governance postures:
 
-- Tier I data must never leave. No contract, no consent, no business case overrides this.
-- Tier II data may leave only as anonymised aggregates with explicit consent. The transformation (anonymisation) is the control.
+- Tier I data never leaves by default. No contract, consent or business case overrides that. The only exceptions are the governed, logged crossings in `tier-classification.md`.
+- Tier II data may leave only anonymised or aggregated, with consent or contractual basis. The transformation is the control.
 - Tier III data may leave through explicit per-call escalation. The approval mechanism is the control.
 
 More tiers add precision but reduce adoption. Fewer tiers lose meaningful distinctions. Three tiers cover the full range of enterprise AI data postures without requiring practitioners to memorise a complex taxonomy.

@@ -36,7 +36,7 @@ Precise vocabulary is itself a deliverable. Buzzword drift kills shared understa
 
 **Boundary Zone** — One of five defined zones in the canonical diagram: Customer Sovereign, AMS/Service Vendor, Product Vendor, Compute Vendor, LLM Vendor. Each zone has a default Egress Tier ceiling and a default contract type.
 
-**Egress Tier** — The classification of a payload by permitted outbound flow: Tier I never leaves the system, Tier II may leave only as anonymised aggregates with consent, and Tier III may leave through explicit per-call API escalation.
+**Egress Tier** — The classification of a payload by permitted outbound flow: Tier I never leaves the system by default, Tier II may leave only anonymised or aggregated with consent or contractual basis, and Tier III may leave through explicit per-call API escalation.
 
 **Crossing Point** — A defined seam between two Boundary Zones. Every Crossing Point is governed by an explicit legal instrument (MSA, DPA, license, BAA, SCC, or cloud agreement) and an explicit data redaction or tokenization policy.
 
@@ -100,8 +100,8 @@ Model inference providers. Tier II or Tier III depending on data classification 
 
 | Tier | Egress Rule | Applies To |
 |------|-------------|------------|
-| **Tier I** | Never leaves the system | Sovereign data, PII, regulated records |
-| **Tier II** | Anonymised aggregates only, with consent | Behavioural metrics, derived insights |
+| **Tier I** | Never leaves the system by default | Sovereign data, PII, regulated records |
+| **Tier II** | Anonymised or aggregated only, with consent or contractual basis | Behavioural metrics, derived insights |
 | **Tier III** | Explicit per-call API escalation | Public data, sanctioned external lookups |
 
 Tier numbering is egress-centric. Lower number = higher protection. This is locked and must not be inverted.
