@@ -79,8 +79,8 @@ Do NOT anchor ContextBoundary language to:
 
 | Tier | Rule | Applies To |
 |------|------|------------|
-| **Tier I** | Never leaves the system | Sovereign data, PII, regulated records |
-| **Tier II** | Anonymised aggregates only, with consent | Behavioural metrics, derived insights |
+| **Tier I** | Never leaves the system by default | Sovereign data, PII, regulated records |
+| **Tier II** | Anonymised or aggregated only, with consent or contractual basis | Behavioural metrics, derived insights |
 | **Tier III** | Explicit per-call API escalation | Public data, sanctioned external lookups |
 
 **Critical:** Lower number = higher protection. Tier I is most restrictive. Tier III is least restrictive. Do not flip this.

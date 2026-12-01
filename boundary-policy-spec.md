@@ -1,7 +1,7 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.3.0 (2026-12-01) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; **detectors defined (§3.7) 12-01** · License: Apache 2.0
+Version: 0.3.1 (2026-12-01) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; **detectors defined (§3.7) 12-01** · License: Apache 2.0
 
 Supersedes v0.2.2. This revision defines the baseline response detector and its evaluation procedure (§3.7) and updates the detector record schema (§7).
 
@@ -15,8 +15,8 @@ Per the locked framework (context-stack GLOSSARY, restated in ContextBoundary CL
 
 | Tier | Rule | Protection |
 |---|---|---|
-| **I** | never leaves the system (sovereign data, PII, secrets) | **most** restrictive |
-| **II** | anonymised aggregates only, with consent (derived insights) | mid |
+| **I** | never leaves the system by default (sovereign data, PII, secrets) | **most** restrictive |
+| **II** | anonymised or aggregated only, with consent or contractual basis (derived insights) | mid |
 | **III** | explicit per-call escalation (public / sanctioned lookups) | **least** restrictive |
 
 **Lower number = higher protection. DO NOT INVERT.** v0.1/v0.2 had this backwards (I=freely-crossable). Corrected throughout v0.2.1.
@@ -73,7 +73,7 @@ NB: autonomy tiers (T-series) and egress tiers (roman) are independent axes with
 ```yaml
 egress_tiers:
   - id: I             # never leaves the system            (protection p=3, MOST restrictive)
-  - id: II            # anonymised aggregates only, w/consent (p=2)
+  - id: II            # anonymised or aggregated, consent or contract (p=2)
   - id: III           # explicit per-call escalation        (p=1, LEAST restrictive)
 ```
 A capability's `egress_tier` is the **sensitivity of the data it can surface** (a tool that can surface secrets/PII is Tier I). A crossing declares a **ceiling** = the most-protected tier permitted to cross it; a "Tier-II crossing" permits II and III (less protected) but not I.
@@ -352,6 +352,7 @@ Notes:
 - Q4 egress: hybrid — declared floor + escalate-only detectors; escalate on uncertainty; NOT general DLP. (§3.7)
 
 ## Changelog
+- 2026-12-01 — **v0.3.1.** Editorial: §0 and §3.2 tier descriptions follow the 2026-12-01 Egress Tier decision (context-stack DECISIONS): Tier I never leaves by default; Tier II anonymised or aggregated, with consent or contractual basis. No rule or mechanism changed.
 - 2026-12-01 — **v0.3.0.** §3.7 defines the `det:credential-pattern` baseline (three patterns, verbatim from the reference gateway), the ECMAScript regex dialect, text extraction, the 65,536 UTF-16 code-unit bound, uncertainty-as-match, an evaluation bound for added patterns, and which `detector_id` is recorded. Known gaps (no normalisation or decoding) are stated. §6 example B names the real pattern set. §7 detector schema updated. BCP 14 boilerplate added. Breaking: `det:pii-shape` removed from the defined set (planned). Drafted by Hanuman, finalised by Chanakya.
 - 2026-09-20 — **v0.2.2.** §3.9 added: the closed five-value decision vocabulary, the three-transform remediation allowlist (`strip_field`, `redact_match`, `clamp_tier`) with its narrowing-only and no-silent-no-op invariants, and deferral. §3.6 decision enum and R4 updated to match. The section documents behaviour the reference gateway already implemented and no specification stated; the version bump and this entry were omitted when it was added and are recorded here. Scope note corrected: `defer` is exercised by no scenario in the conformance corpus.
 - 2026-07-09 — **v0.2.1. Egress-tier direction corrected to canon (context-stack GLOSSARY / ContextBoundary CLAUDE.md: Tier I most restrictive, DO NOT INVERT).** v0.1 and v0.2 inverted it (I=freely-crossable) — an implementation error flagged by the 07-09 build log (ambiguity #2). Added §0 protection ordinal to fix direction unambiguously; §3.2 relabelled; capability.egress_tier reinterpreted as sensitivity floor; §3.7 detectors escalate toward Tier I (credential min_tier I, not III); R4 restated as "data more protected than crossing ceiling → deny"; Example B read-secrets → Tier I, detector → Tier I; compiler must map I→p3 explicitly. All other v0.2 content unchanged. This update replaces the v0.2/v0.1 files currently in docs/.

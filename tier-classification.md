@@ -1,6 +1,6 @@
 # Egress Tier Classification
 
-ContextBoundary defines three egress tiers. The classification governs where data is permitted to flow, not merely how sensitive it is. Tier I is the most restrictive (data never leaves the system). Tier III is the least restrictive (data may egress via explicit per-call API escalation). All tiers are deployment-agnostic.
+ContextBoundary defines three egress tiers. The classification governs where data is permitted to flow, not merely how sensitive it is. Tier I is the most restrictive (data never leaves the system by default; the exceptions are the crossing rules below). Tier III is the least restrictive (data may egress via explicit per-call API escalation). All tiers are deployment-agnostic.
 
 Specific regulations map their own categories onto these tiers through Audit Profiles.
 
@@ -8,7 +8,7 @@ Specific regulations map their own categories onto these tiers through Audit Pro
 
 ## The Three Tiers
 
-### Tier I — Never Leaves the System
+### Tier I — Never Leaves the System by Default
 
 **Egress rule.** Data classified at Tier I does not cross any boundary out of the Customer Sovereign Zone under any default condition. No API call, no external inference endpoint, no external logging pipeline receives Tier I data in its raw or identifying form.
 
@@ -27,7 +27,7 @@ Specific regulations map their own categories onto these tiers through Audit Pro
 
 ---
 
-### Tier II — Anonymised Aggregates Only, With Consent
+### Tier II — Anonymised or Aggregated, With Consent or Contractual Basis
 
 **Egress rule.** Data classified at Tier II may cross zone boundaries only in anonymised or aggregated form, and only with documented consent or contractual basis. No direct personal identifiers. No data that can be re-identified by combining fields available to the receiving zone.
 

@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-01 — Egress Tier wording reconciled across the repository (context-stack DECISIONS 2026-12-01): Tier I never leaves by default, with the tier-classification exceptions; Tier II anonymised or aggregated, with consent or contractual basis. policy-spec v0.3.1.
 - 2026-12-01 — boundary-policy-spec v0.3.0: response detectors defined (baseline credential patterns, regex dialect, extraction, bounds, uncertainty, evaluation bound for additions). Breaking: `det:pii-shape` removed from the defined set (planned).
 - 2026-12-01 — boundary-audit-spec v0.2.0: audit mechanics specified (seal preimage, canonical JSON, checkpoints, replay inputs, privacy allowlist) and claim limits stated. Breaking: `seal_alg`, default `ed25519`.
 - 2026-11-29 — vendor-tier-matrix: the DPDP, HIPAA and EU AI Act Audit Profile examples are marked as planned for v0.2; only GDPR is specified in v0.1. vendors.md: contribution link fixed.

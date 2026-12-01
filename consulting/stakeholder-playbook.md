@@ -22,8 +22,8 @@ It defines who should approve boundary crossings, which evidence they need, and 
 
 | Egress Tier | Default Posture | Typical Approval |
 |---|---|---|
-| Tier I | Never leaves the system | Exception review by Context Owner, Security, Data Protection, and Enterprise Architecture |
-| Tier II | Anonymised aggregates only, with consent or documented basis | Context Owner, Data Protection, Security |
+| Tier I | Never leaves the system by default | Exception review by Context Owner, Security, Data Protection, and Enterprise Architecture |
+| Tier II | Anonymised or aggregated only, with consent or contractual basis | Context Owner, Data Protection, Security |
 | Tier III | Explicit per-call API escalation | Business Owner, Security, and the owner of the receiving endpoint; Legal where vendor or cross-border terms apply |
 
 Tier III does not mean raw regulated data may freely leave. It means the crossing is explicit, declared, logged, and permitted by policy.

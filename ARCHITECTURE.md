@@ -48,8 +48,8 @@ Vendor-continuity controls extend this model to availability risk. LLM and Compu
 
 | Tier | Egress Rule | Typical Payload |
 |------|-------------|-----------------|
-| I | Never leaves the system | Sovereign data, PII, regulated records |
-| II | Anonymised aggregates only, with consent | Behavioural metrics, derived insights |
+| I | Never leaves the system by default | Sovereign data, PII, regulated records |
+| II | Anonymised or aggregated only, with consent or contractual basis | Behavioural metrics, derived insights |
 | III | Explicit per-call API escalation | Public data, sanctioned external lookups |
 
 Tier I is the most restrictive. Tier III is the least restrictive. Lower number means higher protection.
