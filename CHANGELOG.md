@@ -1,6 +1,6 @@
 # Changelog
 
-- 2026-12-01 — G2.3 pending review: policy v0.4.0 binds the R4 ceiling to the identity's endpoint, audit v0.2.1 follows the policy binding for replay, and the conformance draft covers optional request tightening.
+- 2026-12-01 — G2.3: the R4 egress ceiling comes from policy, not the request. policy-spec v0.4.0 (identities bind a receiving endpoint; a request can only tighten the ceiling), audit-spec v0.2.1 (R4 replay from policy), scenarios v0.3.0 (S-R4-06, S-R4-07). Reference gateway v1.2.0.
 - 2026-12-01 — Egress Tier wording reconciled across the repository (context-stack DECISIONS 2026-12-01): Tier I never leaves by default, with the tier-classification exceptions; Tier II anonymised or aggregated, with consent or contractual basis. policy-spec v0.3.1.
 - 2026-12-01 — boundary-policy-spec v0.3.0: response detectors defined (baseline credential patterns, regex dialect, extraction, bounds, uncertainty, evaluation bound for additions). Breaking: `det:pii-shape` removed from the defined set (planned).
 - 2026-12-01 — boundary-audit-spec v0.2.0: audit mechanics specified (seal preimage, canonical JSON, checkpoints, replay inputs, privacy allowlist) and claim limits stated. Breaking: `seal_alg`, default `ed25519`.

@@ -1,7 +1,7 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.4.0 (2026-12-01) · Status: **Pending review** · License: Apache 2.0
+Version: 0.4.0 (2026-12-01) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; **R4 ceiling bound to the identity's endpoint (G2.3) 12-01** · License: Apache 2.0
 
 Supersedes v0.3.1. This revision binds the R4 ceiling to the identity's policy-declared receiving endpoint.
 
@@ -264,7 +264,7 @@ Evaluated top-down; first match that denies wins; closed by default.
 
 These five are the conformance backbone (D3). With §8 ratified and the tier direction corrected, S-R4-03 is must-pass (see conformance v0.2.1).
 
-TODO(chanakya): Should an explicit null tightening tag remain equivalent to an omitted tag, as in the draft gateway and audit replay, or be rejected?
+An explicit `null` tag is equivalent to an omitted tag: the endpoint ceiling applies. This matches the audit specification, where a nullable field MAY use `null` for absence.
 
 ## 5. Worked example A — permissive dev policy
 ```yaml
@@ -365,7 +365,7 @@ Notes:
 - Q4 egress: hybrid — declared floor + escalate-only detectors; escalate on uncertainty; NOT general DLP. (§3.7)
 
 ## Changelog
-- 2026-12-01 — **v0.4.0 pending review.** Breaking: identities require a declared receiving endpoint. R4 derives the response ceiling from its zone and permits the action to tighten it.
+- 2026-12-01 — **v0.4.0.** Breaking: identities require a declared receiving endpoint (`identities[].endpoint`). R4 derives the response ceiling from that endpoint's zone; an action-supplied `crossing_egress_tier` can only tighten it, and `null` equals omitted. Fixes the caller-supplied ceiling (G2.3; external reviews Kimi 1.1, Astra B01). Option B, an explicit `crossings:` block, is parked.
 - 2026-12-01 — **v0.3.1.** Editorial: §0 and §3.2 tier descriptions follow the 2026-12-01 Egress Tier decision (context-stack DECISIONS): Tier I never leaves by default; Tier II anonymised or aggregated, with consent or contractual basis. No rule or mechanism changed.
 - 2026-12-01 — **v0.3.0.** §3.7 defines the `det:credential-pattern` baseline (three patterns, verbatim from the reference gateway), the ECMAScript regex dialect, text extraction, the 65,536 UTF-16 code-unit bound, uncertainty-as-match, an evaluation bound for added patterns, and which `detector_id` is recorded. Known gaps (no normalisation or decoding) are stated. §6 example B names the real pattern set. §7 detector schema updated. BCP 14 boilerplate added. Breaking: `det:pii-shape` removed from the defined set (planned). Drafted by Hanuman, finalised by Chanakya.
 - 2026-09-20 — **v0.2.2.** §3.9 added: the closed five-value decision vocabulary, the three-transform remediation allowlist (`strip_field`, `redact_match`, `clamp_tier`) with its narrowing-only and no-silent-no-op invariants, and deferral. §3.6 decision enum and R4 updated to match. The section documents behaviour the reference gateway already implemented and no specification stated; the version bump and this entry were omitted when it was added and are recorded here. Scope note corrected: `defer` is exercised by no scenario in the conformance corpus.
