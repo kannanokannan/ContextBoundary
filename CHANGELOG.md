@@ -1,6 +1,6 @@
 # Changelog
 
-- 2026-12-01 — boundary-policy-spec v0.3.0 pending review: define the credential detector baseline and evaluation procedure, and update the detector record schema. Breaking: the planned PII shape detector leaves the defined set.
+- 2026-12-01 — boundary-policy-spec v0.3.0: response detectors defined (baseline credential patterns, regex dialect, extraction, bounds, uncertainty, evaluation bound for additions). Breaking: `det:pii-shape` removed from the defined set (planned).
 - 2026-12-01 — boundary-audit-spec v0.2.0: audit mechanics specified (seal preimage, canonical JSON, checkpoints, replay inputs, privacy allowlist) and claim limits stated. Breaking: `seal_alg`, default `ed25519`.
 - 2026-11-29 — vendor-tier-matrix: the DPDP, HIPAA and EU AI Act Audit Profile examples are marked as planned for v0.2; only GDPR is specified in v0.1. vendors.md: contribution link fixed.
 - 2026-11-29 — README names the intent-envelope subsystem as out of ContextBoundary 1.0 scope: implemented in the reference gateway, not specified here.

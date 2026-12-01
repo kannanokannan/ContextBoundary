@@ -1,7 +1,7 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.3.0 (2026-12-01) · Status: **Pending review** · License: Apache 2.0
+Version: 0.3.0 (2026-12-01) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; **detectors defined (§3.7) 12-01** · License: Apache 2.0
 
 Supersedes v0.2.2. This revision defines the baseline response detector and its evaluation procedure (§3.7) and updates the detector record schema (§7).
 
@@ -161,7 +161,7 @@ The `det:pii-shape` detector is planned and is not defined in this version.
 
 Implementations MAY add patterns. Additions MUST remain bounded and escalate-only. Implementations MUST compile the patterns before evaluating payloads, using ECMAScript `RegExp` semantics with only the `i` flag. The baseline uses literals, character classes and ranges, non-capturing groups, alternation, `*`, `?` and `{n,}` quantifiers, `\b` word boundaries and `\s` whitespace. An implementation in another language MUST reproduce ECMAScript semantics for these constructs, including case-insensitive matching without `u` or `v` and unanchored search as in `RegExp.prototype.test`. See [ECMAScript regular expressions](https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp-regular-expression-objects).
 
-TODO(chanakya): Which additional limits on pattern count or regex evaluation work are required for extensions beyond the baseline? The gateway limits text length before matching and has no separate regex-work budget.
+**Evaluation bound for additions.** The baseline patterns contain no nested quantifiers, and the text bound alone bounds their evaluation. For any added pattern, an implementation MUST bound regex evaluation, either with a matching engine that guarantees linear-time matching, or with a per-detector work or time limit. Exhausting that limit MUST count as a match, exactly as an uncertain result does. There is no fixed limit on the number of patterns. A set SHOULD stay small, because each addition widens what escalates.
 
 **Text extraction.** For a response payload at the crossing, the implementation MUST traverse the payload depth-first using ECMAScript `Object.entries` order at each object or array. For ordinary objects this visits own enumerable string keys that are array indices in ascending numeric order, followed by the remaining own enumerable string keys in property creation order. Array elements are visited by their enumerable index keys. Use each scalar's immediate key and ECMAScript `String(value)` to produce `key=value`. For the root scalar or a scalar with an empty key, emit only `value`. Skip `null` and `undefined`. Join entries with a single LF (`\n`). The spec pins enumeration semantics and takes the producer's property order for non-index keys as seen at the gateway. See [ECMAScript object enumeration](https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.entries) and [ordinary object key order](https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinaryownpropertykeys).
 
@@ -287,7 +287,7 @@ metadata: {name: prod, description: strict run estate, default_decision: deny}
 tiers: [{id: T0},{id: T1},{id: T2},{id: T3}]
 egress_tiers: [{id: I},{id: II},{id: III}]     # canon: I most protected
 egress_detectors:
-  - {id: det:credential-pattern, description: key/credential shapes, match: bounded-pattern-set, min_tier: I}
+  - {id: det:credential-pattern, description: key/credential shapes, match: credential-patterns, min_tier: I}
 identities:
   - id: agent:run-l1
     accountable_owner: role:run-lead-apac
@@ -352,7 +352,7 @@ Notes:
 - Q4 egress: hybrid — declared floor + escalate-only detectors; escalate on uncertainty; NOT general DLP. (§3.7)
 
 ## Changelog
-- 2026-12-01 — **v0.3.0 pending review.** Defined the credential detector baseline, extraction, matching, bounds and audit selection. Updated the detector record schema. Breaking: `det:pii-shape` is removed from the defined set.
+- 2026-12-01 — **v0.3.0.** §3.7 defines the `det:credential-pattern` baseline (three patterns, verbatim from the reference gateway), the ECMAScript regex dialect, text extraction, the 65,536 UTF-16 code-unit bound, uncertainty-as-match, an evaluation bound for added patterns, and which `detector_id` is recorded. Known gaps (no normalisation or decoding) are stated. §6 example B names the real pattern set. §7 detector schema updated. BCP 14 boilerplate added. Breaking: `det:pii-shape` removed from the defined set (planned). Drafted by Hanuman, finalised by Chanakya.
 - 2026-09-20 — **v0.2.2.** §3.9 added: the closed five-value decision vocabulary, the three-transform remediation allowlist (`strip_field`, `redact_match`, `clamp_tier`) with its narrowing-only and no-silent-no-op invariants, and deferral. §3.6 decision enum and R4 updated to match. The section documents behaviour the reference gateway already implemented and no specification stated; the version bump and this entry were omitted when it was added and are recorded here. Scope note corrected: `defer` is exercised by no scenario in the conformance corpus.
 - 2026-07-09 — **v0.2.1. Egress-tier direction corrected to canon (context-stack GLOSSARY / ContextBoundary CLAUDE.md: Tier I most restrictive, DO NOT INVERT).** v0.1 and v0.2 inverted it (I=freely-crossable) — an implementation error flagged by the 07-09 build log (ambiguity #2). Added §0 protection ordinal to fix direction unambiguously; §3.2 relabelled; capability.egress_tier reinterpreted as sensitivity floor; §3.7 detectors escalate toward Tier I (credential min_tier I, not III); R4 restated as "data more protected than crossing ceiling → deny"; Example B read-secrets → Tier I, detector → Tier I; compiler must map I→p3 explicitly. All other v0.2 content unchanged. This update replaces the v0.2/v0.1 files currently in docs/.
 - 2026-07-09 — v0.2 (superseded). §8 folded in: egress_detectors, obligation shape, domain reserved, wildcard rejection. Contained the tier inversion.
