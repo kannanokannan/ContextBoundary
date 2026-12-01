@@ -1,9 +1,9 @@
 # Boundary Audit Spec (D4)
 
 **The evidential half of the thesis: reconstruct what happened from logs + policy alone.**
-Version 0.2.0 (2026-12-01) · Status: **RATIFIED** (DA-1/2 2026-07-10; DA-3 amended 2026-12-01) · Author: Kannan
-Normative. Belongs in the ContextBoundary framework repo (not the gateway). Pairs with boundary-policy-spec.md v0.2.2 and boundary-conformance-scenarios.md v0.2.3.
-Supersedes v0.1.2. The seal algorithm field is renamed and its default changes. The conditional fields, canonical bytes, replay inputs and verification guarantees are specified below.
+Version 0.2.1 (2026-12-01) · Status: **Pending review** · Author: Kannan
+Normative. Belongs in the ContextBoundary framework repo (not the gateway). Pairs with boundary-policy-spec.md v0.4.0 and boundary-conformance-scenarios.md v0.3.0.
+Supersedes v0.2.0. R4 replay uses the policy-bound endpoint and its zone to determine the ceiling. The conditional fields, canonical bytes, replay inputs and verification guarantees are specified below.
 
 ---
 
@@ -129,12 +129,14 @@ Replay evaluates each rule over three sources: the event's decision band (§2), 
 | R1 | `accountable_owner` (decision band) | yes |
 | R2 | `agent_id` and the capability in `action` (decision band); that agent's `trusted_sources` and the capability's source (policy) | yes |
 | R3 | `tier_in_force` and the capability in `action` (decision band); the capability's `required_tier` (policy) | yes |
-| R4 | `replay_inputs`: `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` | yes |
+| R4 | `agent_id` and capability in `action` (decision band); the identity's bound endpoint `zone` and the capability floor (policy); `payload_egress_tier` and `detector_firings` (`replay_inputs`). `crossing_egress_tier` is an optional tightening tag in `replay_inputs`. | yes |
 | R5 | `replay_inputs`: `endpoint_suspended` (boolean) and `fallback_endpoint` (identifier or `null`) | **no** |
 
 `E1` events (pre-rule identity verification) are not replayable from the log: the check is cryptographic, and its evidence is the agent signature (AARM R6), not policy replay.
 
 A verifier MUST report `replay_insufficient`, distinct from `log_policy_divergence`, for any decision event whose required inputs are absent. Bookkeeping events (`session.start`, `session.seal`, and the recorded `envelope.amend` divergence) carry an empty `replay_inputs` object and are not replayed.
+
+For R4 under policy spec v0.4.0, the verifier MUST resolve `agent_id` to the identity's declared endpoint using the policy artifact identified by `policy_hash`. It MUST use that endpoint's zone as the ceiling and apply the optional tightening tag as defined by R4. An absent or null tightening tag leaves the policy ceiling in force.
 
 > **Reference implementation divergence**: verified 2026-12-01 against the gateway source. `contextboundary-gw` records the three R4 keys on every decision event, and does not record `endpoint_suspended` or `fallback_endpoint`. R5 events from the current gateway therefore replay as `replay_insufficient`. **This note records the divergence; it does not sanction it.**
 
@@ -170,6 +172,7 @@ Adds 4 scenarios (21 → 25).
 Not a SIEM / not real-time alerting. Retention *duration* is deploy-time config (the requirement that it exist is normative — DA-2). Not encryption-at-rest (§1 means no Tier-I content in the log). Detector *correctness* is proven by policy conformance, not here.
 
 ## Changelog
+- 2026-12-01 — v0.2.1 pending review. R4 replay derives the ceiling from the recorded identity and its policy-bound endpoint, with an optional tightening tag.
 - 2026-12-01 — v0.2.0 RATIFIED (DA-3 amended). Breaking: the seal algorithm field is `seal_alg`, default `ed25519`; `hmac-sha256` withdrawn. Added: resumption field exception, `seal_kind` checkpoints, the canonical JSON profile and the seal preimage (no longer circular), the explicit privacy allowlist, per-rule replay inputs with `replay_insufficient`, and limits on operator-independent reconstruction and on session-set completeness. Drafted by Hanuman (A-02/A-03 rulings), finalised by Chanakya.
 - 2026-09-20 — v0.1.2. Envelope §2: decision enum extended to the five values of policy-spec §3.9; remediation + deferral band added (`transform_id`, `original_action_hash`, `resulting_action_hash`, `resume_token`, `defer_reason`); the `R1..R5` constraint on `rule_id` dropped. New §2.1. Three reference-implementation divergences recorded (§2.1 `rule_id` `E1`; §3 `envelope.amend`, and `defer` / `deferred.resume` not being chain event types). No mechanics changed and no guarantee restated.
 - 2026-07-10 — v0.1.1 RATIFIED. DA-1/2/3 folded: pluggable self-describing `hash_alg` (default sha-256) and `seal_method` (default hmac-sha256, ed25519/anchored available); mandatory `retention.expires_at` in seal; `session.delete` tombstone event so expiry ≠ suppression; S-AUD-06 added (21→25); §9 moved from open → ratified. No other mechanics changed.

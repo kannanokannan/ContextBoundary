@@ -1,9 +1,9 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.3.1 (2026-12-01) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; **detectors defined (§3.7) 12-01** · License: Apache 2.0
+Version: 0.4.0 (2026-12-01) · Status: **Pending review** · License: Apache 2.0
 
-Supersedes v0.2.2. This revision defines the baseline response detector and its evaluation procedure (§3.7) and updates the detector record schema (§7).
+Supersedes v0.3.1. This revision binds the R4 ceiling to the identity's policy-declared receiving endpoint.
 
 This is the compilable form of the framework: it expresses agent-authority (A1–A4), enforcement (E1–E3), vendor-continuity (V1–V3), and egress tiers as one declarative document a gateway can evaluate. It defines meaning and shape only — not the engine. Engine (D-03): OPA/Rego; the schema stays engine-neutral and a compiler emits Rego from boundary-policy.yaml.
 
@@ -76,7 +76,7 @@ egress_tiers:
   - id: II            # anonymised or aggregated, consent or contract (p=2)
   - id: III           # explicit per-call escalation        (p=1, LEAST restrictive)
 ```
-A capability's `egress_tier` is the **sensitivity of the data it can surface** (a tool that can surface secrets/PII is Tier I). A crossing declares a **ceiling** = the most-protected tier permitted to cross it; a "Tier-II crossing" permits II and III (less protected) but not I.
+A capability's `egress_tier` is the **sensitivity of the data it can surface** (a tool that can surface secrets/PII is Tier I). The crossing's **ceiling** is the most-protected tier permitted to cross. Policy sets it through the calling identity's endpoint `zone` (§3.3, §3.5). A Tier-II ceiling permits Tier II and Tier III before any action-level tightening under R4.
 
 ### 3.3 identities (A1 accountable owner, A2 tier, A4 supply)
 ```yaml
@@ -85,9 +85,11 @@ identities:
     accountable_owner: role:run-lead        # A1 — REQUIRED; policy invalid without it
     autonomy_tier: T1                        # A2
     trusted_sources: [mcp:self, mcp:vendor-x]# A4 — sources this agent may consume (exact IDs)
+    endpoint: endpoint:primary               # REQUIRED — declared receiving endpoint (§3.5)
 ```
 Validation:
 - No `accountable_owner` → schema validation fails (E1 has nothing to bind).
+- The compiler MUST reject an identity whose `endpoint` is missing, is empty, or names no declared endpoint.
 - Q2 ratified: `trusted_sources` = exact source IDs only; no wildcards/patterns. Silent trust expansion is the failure A4 exists to prevent.
 - Empty `trusted_sources` → validator **warning** (not block): agent can discover nothing — legal but almost certainly a mistake.
 
@@ -117,6 +119,8 @@ endpoints:
 ```
 Reroute rule (V3): on suspension, route only to a fallback whose `zone` is equal-or-stricter (equal-or-higher protection, p). None → deny + audit. Never silent.
 (Endpoint `zone` uses the same egress-tier protection direction as §0: a stricter zone = more protected = lower number.)
+
+The identity's declared endpoint `zone` sets the policy ceiling for tool responses returned to that identity. R4 uses that binding after a reroute as well. Equal-or-stricter fallbacks can accept at least what the declared endpoint can, so the original ceiling remains safe without tracking reroutes.
 
 ### 3.6 audit (D4)
 ```yaml
@@ -254,10 +258,13 @@ Evaluated top-down; first match that denies wins; closed by default.
 1. **R1 Identity (E1/A1):** action lacks a bound `accountable_owner` → **deny**(unbound_identity).
 2. **R2 Discovery + source trust (E3/A4):** at discovery, return only capabilities where tier ≥ discover_min_tier AND source ∈ trusted_sources. **At invocation, the source-trust predicate is re-checked first:** source ∉ trusted_sources → **deny**(untrusted_source) before R3 is reached. (Locks the S-R2-04 / S-R3-04 precedence — see conformance v0.2.1.)
 3. **R3 Tier (E2/A2):** invoke where agent.tier < capability.required_tier → **approve**(tier_escalation) with obligation (§3.8) if approvable, else **deny**. Tier is taken from the policy binding, never from payload.
-4. **R4 Egress (CANON):** effective_p(response) — declared floor escalated by detectors (§3.7) — **exceeds the crossing ceiling's protection** → **deny**(egress_violation), unless a declared remediation transform (§3.9) narrows the action, in which case → **modify**(transform_applied). audit carries detector_id when a detector caused the escalation. (i.e. data more protected than the crossing permits.)
+4. **R4 Egress (CANON):** Start with `p(zone)` for the calling identity's policy-bound endpoint. The action MAY supply `crossing_egress_tier` as a tightening tag. For a supplied tier, the effective ceiling MUST be `min(p(endpoint.zone), p(action.crossing_egress_tier))`. A missing or null tag uses the endpoint ceiling. A non-null tag outside the tier vocabulary MUST fail closed. The implementation MUST NOT derive the ceiling from the action alone and MUST fail closed if the policy binding cannot be resolved. If `effective_p(response)` (§3.7) exceeds the effective ceiling, deny with `egress_violation` unless a declared remediation transform narrows the action enough to pass (§3.9), in which case return `modify` with `transform_applied`. Audit carries `detector_id` when a detector raised protection.
 5. **R5 Continuity (V3):** target endpoint suspended → reroute to equal-or-stricter (equal-or-higher-p) fallback; none → **deny**(no_fallback).
+   Authenticating the endpoint suspension signal is tracked under G2.3b and is outside this revision's scope.
 
 These five are the conformance backbone (D3). With §8 ratified and the tier direction corrected, S-R4-03 is must-pass (see conformance v0.2.1).
+
+TODO(chanakya): Should an explicit null tightening tag remain equivalent to an omitted tag, as in the draft gateway and audit replay, or be rejected?
 
 ## 5. Worked example A — permissive dev policy
 ```yaml
@@ -272,10 +279,12 @@ identities:
     accountable_owner: role:developer
     autonomy_tier: T2
     trusted_sources: [mcp:self]
+    endpoint: endpoint:local
 capabilities:
   - {id: tool:read-public, source: mcp:self, required_tier: T0, discover_min_tier: T0, egress_tier: III, requires_approval: false}  # surfaces public data (least sensitive)
   - {id: tool:write-file,  source: mcp:self, required_tier: T1, discover_min_tier: T1, egress_tier: II,  requires_approval: false}
-endpoints: []
+endpoints:
+  - {id: endpoint:local, continuity_class: domestic, zone: II, fallbacks: []}
 audit: {emit: [agent_id, accountable_owner, tier_in_force, action, decision, rule_id], sink: console}
 ```
 
@@ -293,6 +302,7 @@ identities:
     accountable_owner: role:run-lead-apac
     autonomy_tier: T1
     trusted_sources: [mcp:self]
+    endpoint: endpoint:primary
 capabilities:
   - {id: tool:triage-alert, source: mcp:self,   required_tier: T1, discover_min_tier: T1, egress_tier: II, requires_approval: false}
   - {id: tool:apply-change, source: mcp:self,   required_tier: T3, discover_min_tier: T2, egress_tier: II, requires_approval: true}
@@ -309,7 +319,7 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": ["apiVersion","kind","metadata","tiers","identities","capabilities"],
+  "required": ["apiVersion","kind","metadata","tiers","identities","capabilities","endpoints"],
   "properties": {
     "apiVersion": {"const": "contextboundary/v0"},
     "kind": {"const": "BoundaryPolicy"},
@@ -327,8 +337,10 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
         "match":{"type":"string"},
         "min_tier":{"enum":["I","II","III"]}}}},
     "identities": {"type":"array","items":{"type":"object",
-      "required":["id","accountable_owner","autonomy_tier"],
-      "properties":{"trusted_sources":{"type":"array","items":{"type":"string","pattern":"^[^*?]+$"}}}}},
+      "required":["id","accountable_owner","autonomy_tier","endpoint"],
+      "properties":{
+        "endpoint":{"type":"string","minLength":1},
+        "trusted_sources":{"type":"array","items":{"type":"string","pattern":"^[^*?]+$"}}}}},
     "capabilities": {"type":"array","items":{"type":"object",
       "required":["id","source","required_tier","discover_min_tier","egress_tier"],
       "properties":{"egress_tier":{"enum":["I","II","III"]}}}},
@@ -338,6 +350,7 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
 }
 ```
 Notes:
+- The compiler MUST resolve every identity's `endpoint` against the declared endpoint IDs. This cross-reference is outside the abridged schema.
 - Each `egress_detectors[].match` refers to a named pattern set in the compiler's catalogue. `max_payload_chars` and `patterns` are fields on that set. The compiler resolves the set and derives `min_protection` as specified in §3.7.
 - `default_decision` excludes `allow` — closed-by-default is structural.
 - `tiers[].domain` disallowed: reserved for v1 (Q1).
@@ -352,6 +365,7 @@ Notes:
 - Q4 egress: hybrid — declared floor + escalate-only detectors; escalate on uncertainty; NOT general DLP. (§3.7)
 
 ## Changelog
+- 2026-12-01 — **v0.4.0 pending review.** Breaking: identities require a declared receiving endpoint. R4 derives the response ceiling from its zone and permits the action to tighten it.
 - 2026-12-01 — **v0.3.1.** Editorial: §0 and §3.2 tier descriptions follow the 2026-12-01 Egress Tier decision (context-stack DECISIONS): Tier I never leaves by default; Tier II anonymised or aggregated, with consent or contractual basis. No rule or mechanism changed.
 - 2026-12-01 — **v0.3.0.** §3.7 defines the `det:credential-pattern` baseline (three patterns, verbatim from the reference gateway), the ECMAScript regex dialect, text extraction, the 65,536 UTF-16 code-unit bound, uncertainty-as-match, an evaluation bound for added patterns, and which `detector_id` is recorded. Known gaps (no normalisation or decoding) are stated. §6 example B names the real pattern set. §7 detector schema updated. BCP 14 boilerplate added. Breaking: `det:pii-shape` removed from the defined set (planned). Drafted by Hanuman, finalised by Chanakya.
 - 2026-09-20 — **v0.2.2.** §3.9 added: the closed five-value decision vocabulary, the three-transform remediation allowlist (`strip_field`, `redact_match`, `clamp_tier`) with its narrowing-only and no-silent-no-op invariants, and deferral. §3.6 decision enum and R4 updated to match. The section documents behaviour the reference gateway already implemented and no specification stated; the version bump and this entry were omitted when it was added and are recorded here. Scope note corrected: `defer` is exercised by no scenario in the conformance corpus.
