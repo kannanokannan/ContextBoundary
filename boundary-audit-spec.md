@@ -1,7 +1,7 @@
 # Boundary Audit Spec (D4)
 
 **The evidential half of the thesis: reconstruct what happened from logs + policy alone.**
-Version 0.2.0 (2026-11-30) · Status: **Pending review** · Author: Kannan
+Version 0.2.0 (2026-12-01) · Status: **RATIFIED** (DA-1/2 2026-07-10; DA-3 amended 2026-12-01) · Author: Kannan
 Normative. Belongs in the ContextBoundary framework repo (not the gateway). Pairs with boundary-policy-spec.md v0.2.2 and boundary-conformance-scenarios.md v0.2.3.
 Supersedes v0.1.2. The seal algorithm field is renamed and its default changes. The conditional fields, canonical bytes, replay inputs and verification guarantees are specified below.
 
@@ -11,7 +11,7 @@ Supersedes v0.1.2. The seal algorithm field is renamed and its default changes. 
 
 ContextBoundary's enforcement half proves decisions are *made* correctly at the boundary. This spec covers the other half: that they can be *proven* after the fact.
 
-> With the session log, the policy artifact in force and the appropriate verification key, a reviewer can verify integrity and, where replay evidence is sufficient, reconstruct the authority path. The reconstruction claim without trusting the gateway operator applies only to an `ed25519` seal verified with an independently authenticated public key whose private key the operator cannot use to rewrite the log. With `hmac-sha256`, the guarantee is limited to tamper evidence against outsiders and rogue processes without the shared key.
+> With the session log, the policy artifact in force and the appropriate verification key, a reviewer can verify integrity and, where replay evidence is sufficient, reconstruct the authority path. The reconstruction claim without trusting the gateway operator applies only to an `ed25519` seal verified with an independently authenticated public key whose private key the operator cannot use to rewrite the log. In a self-hosted deployment the operator usually holds the gateway's private key, so the claim generally requires the key to be held outside the operator's control, or the seal to be anchored (§4.5).
 
 - Guarantee level (ratified): **tamper-evident** — the log lets a verifier detect missing, reordered, truncated, or altered events (§5). Strength of "tamper-evident" is set by the configurable seal method (DA-3, §4.5).
 - Correlation model (ratified): **full trace** — session / span / parent-span (§3).
@@ -21,9 +21,7 @@ The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL 
 
 ## 1. Privacy invariant (hard rule)
 
-**Audit events MUST NOT contain raw payloads, matched secret bytes, PII, or any Tier-I content.** Recorded values MUST be classifications, identifiers, tiers, rule IDs, reason codes from the enumerated vocabulary, hashes, sequence numbers, or timestamps. All other value kinds MUST NOT appear. Schema objects and arrays group these values. A field defined as nullable MAY use JSON `null` to represent absence.
-
-TODO(chanakya): How should required signature and MAC encodings, `event_count`, and existing gateway booleans be reconciled with this exhaustive value-kind list?
+**Audit events MUST NOT contain raw payloads, matched secret bytes, PII, or any Tier-I content.** Recorded values MUST be classifications, identifiers, tiers, rule IDs, reason codes from the enumerated vocabulary, hashes, signatures, sequence numbers, counts, booleans, or timestamps. All other value kinds MUST NOT appear. Schema objects and arrays group these values. A field defined as nullable MAY use JSON `null` to represent absence.
 - A detector records *that it fired* and the resulting tier — never the matched content.
 - Consequence: the audit log carries no Tier-I content, so it is storable and shippable **without violating its own egress tiers**. A log embedding what it caught would be un-exportable.
 - Replay (§6) works over recorded classifications, never raw data.
@@ -61,7 +59,7 @@ timestamp:   <RFC3339; descriptive, not the ordering key — seq is>
 
 A resumption is an ordinary decision event whose `action.type` is `deferred.resume`. **Exception:** that event MUST carry `resume_token` and the resumed action's `resulting_action_hash` regardless of its decision. The ordinary presence rules for the other fields still apply.
 
-TODO(chanakya): What action is hashed when a resumption fails before the stored action is available? The reference gateway omits the resulting action hash on that path.
+If the deferred record cannot be retrieved, the resumption MUST be denied with reason `deferred_record_unavailable`. That event MUST carry `resume_token` and MUST omit `resulting_action_hash`, because no action exists to hash.
 
 > **Reference implementation divergence** — verified 2026-09-20 against the gateway source. `contextboundary-gw` emits `rule_id: "E1"` on pre-rule identity failures (`identity_unverified`, `replay_detected`). `E1` is an enforcement-control id (agent-authority-enforcement.md), not one of the five canonical rules, so a verifier written from the former `R1..R5` constraint would reject a valid record. The constraint is dropped above; which ids are admissible follows from the rule set in force. **This note records the divergence; it does not sanction it.**
 
@@ -76,7 +74,7 @@ Session = one agent interaction. Span = one decision. Spans form a causal tree v
 | invoke | an invocation is decided (R1/R2/R3) | the discover that surfaced it |
 | egress | a response crossing is decided (R4) | the invoke that produced it |
 | reroute | continuity reroute/deny (R5) | the invoke/egress that hit suspension |
-| session.seal | MUST carry a discriminator of `terminal` at close or `checkpoint` at an optional checkpoint. Seals and signs the preceding prefix and carries retention (§4.5). | session.start |
+| session.seal | MUST carry `seal_kind`: `terminal` at close, or `checkpoint` at an optional checkpoint. Seals and signs the preceding prefix and carries retention (§4.5). | session.start |
 | **session.delete** | a sealed session is deleted at retention expiry; tombstone proving lawful deletion (DA-2, §4.6) | references the sealed session |
 
 > **Reference implementation divergence** — verified 2026-09-20 against the gateway source. Two points.
@@ -87,9 +85,7 @@ Session = one agent interaction. Span = one decision. Spans form a causal tree v
 >
 > **This note records the divergences; it does not sanction them.**
 
-A producer MAY emit checkpoint seals. A verifier MUST accept and verify valid checkpoint seals as prefix evidence. A checkpoint does not satisfy the terminal-seal requirement. The current reference gateway emits only a terminal seal, identified by its position, and has no discriminator.
-
-TODO(chanakya): What is the discriminator field name, and how should a v0.2.0 verifier handle existing terminal receipts that omit it?
+A producer MAY emit checkpoint seals. A verifier MUST accept and verify valid checkpoint seals as prefix evidence. A checkpoint does not satisfy the terminal-seal requirement. A verifier MUST treat a seal without `seal_kind` as `terminal`. The current reference gateway emits only terminal seals and omits `seal_kind`; this rule keeps its receipts conformant.
 
 ## 4. Chain construction (tamper-evident)
 
@@ -103,12 +99,10 @@ Per session, a signed hash chain.
 `session.seal` carries:
 - The seal MUST record `event_count` and `sealed_final_hash`, which holds the last pre-seal event's `event_hash`.
 - **`retention` (REQUIRED — DA-2):** `{expires_at: <RFC3339>, policy: <retention-policy-id>}`. A session with no retention is **non-conformant**. Expiry is set at deploy time.
-- **`seal_alg` (DA-3):** the seal MUST identify its algorithm as `ed25519` or `hmac-sha256`. The algorithm MUST be pluggable and self-describing. The default MUST be `ed25519`. The reference gateway emits and verifies only `ed25519`.
+- **`seal_alg` (DA-3):** the seal MUST identify its algorithm. In this version the only value is `ed25519`, and it is the default. The field keeps the algorithm pluggable and self-describing: a later minor version MAY add algorithms, each recorded in `seal_alg`. A symmetric MAC seal cannot support the operator-independence claim in §0. Publishing the seal hash to an append-only store outside operator control (anchoring) remains a designed, unspecified extension.
 - **`seal_sig`:** the signer MUST authenticate the UTF-8 canonical bytes of the entire seal object after excluding both top-level `seal_sig` and `event_hash`. For `ed25519`, `seal_sig` MUST be the unpadded base64url encoding of the Ed25519 signature over those bytes. The seal MUST identify the verification key by `gateway_key_id`.
 
-TODO(chanakya): Which MAC encoding and key identifier rules should the `hmac-sha256` seal profile use? The gateway does not emit or verify that seal variant.
-
-Strength note: the reconstruction claim without trusting the operator applies only to a verified `ed25519` seal under the key trust conditions in §0. For `hmac-sha256`, the claim MUST be limited to tamper evidence against outsiders and rogue processes without the shared key.
+Strength note: the reconstruction claim without trusting the operator applies only to a verified `ed25519` seal under the key trust conditions in §0.
 
 ### 4.6 Deletion tombstone (DA-2)
 When a sealed session reaches `expires_at`, its events MAY be deleted, but a `session.delete` tombstone MUST remain: `{session_id, sealed_final_hash, deleted_at, retention_policy, deletion_sig}`. A valid tombstone is evidence of lawful expiry for that session. Deletion is itself an audited, signed act.
@@ -117,7 +111,7 @@ Algorithms (DA-1 and DA-3): `hash_alg` and `seal_alg` MUST be recorded in their 
 
 ## 5. Verification: gap + tamper detection
 
-Given a session's events (+ the key/public-part for the seal method):
+Given a session's events (+ the public key identified by `gateway_key_id` for the recorded `seal_alg`):
 1. **Order + gaps.** A live chain MUST have gapless seq 0..N, exactly one `session.start` at seq 0, and exactly one terminal seal. A verifier MUST accept a valid `session.delete` tombstone as evidence of lawful expiry in place of the deleted chain. Each checkpoint MUST verify the prefix before it, and the verifier MUST accept valid checkpoints before the terminal seal. Missing seq → `gap_detected`. No terminal seal and no valid tombstone → `unsealed_session`.
 2. **Recompute hashes.** Each `event_hash` recomputed using the §4 preimage MUST match → else `event_altered`.
 3. **Continuity.** Each `prev_hash` links to prior `event_hash`; genesis matches this session_id + policy_hash → else `chain_broken` / `policy_substituted`.
@@ -128,25 +122,28 @@ A single log can prove integrity of its own evidence, not completeness of the se
 
 ## 6. Reconstruction (replay)
 
-The gateway records the following `replay_inputs` on decision events. Each listed key MUST be present on those events. The two tier values are the action's supplied tags, or `null` when absent. `detector_firings` is a list containing the result's detector identifier when present, otherwise an empty list. Gateway bookkeeping events (`session.start`, `session.seal`, and the recorded `envelope.amend` divergence) carry an empty object.
+Replay evaluates each rule over three sources: the event's decision band (§2), its `replay_inputs`, and the policy artifact whose hash is `policy_hash`. Each rule needs the inputs below.
 
-| `rule_id` | Exact decision-event keys |
-|---|---|
-| R1 | `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` |
-| R2 | `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` |
-| R3 | `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` |
-| R4 | `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` |
-| R5 | `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` |
-| E1 (recorded divergence, §2.1) | `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` |
+| `rule_id` | Replay needs | Recorded by the reference gateway |
+|---|---|---|
+| R1 | `accountable_owner` (decision band) | yes |
+| R2 | `agent_id` and the capability in `action` (decision band); that agent's `trusted_sources` and the capability's source (policy) | yes |
+| R3 | `tier_in_force` and the capability in `action` (decision band); the capability's `required_tier` (policy) | yes |
+| R4 | `replay_inputs`: `crossing_egress_tier`, `payload_egress_tier`, `detector_firings` | yes |
+| R5 | `replay_inputs`: `endpoint_suspended` (boolean) and `fallback_endpoint` (identifier or `null`) | **no** |
 
-TODO(chanakya): Which additional privacy-safe predicates are required for complete per-rule replay, and how should a verifier report insufficient evidence? The gateway's three recorded keys do not establish every predicate.
+`E1` events (pre-rule identity verification) are not replayable from the log: the check is cryptographic, and its evidence is the agent signature (AARM R6), not policy replay.
+
+A verifier MUST report `replay_insufficient`, distinct from `log_policy_divergence`, for any decision event whose required inputs are absent. Bookkeeping events (`session.start`, `session.seal`, and the recorded `envelope.amend` divergence) carry an empty `replay_inputs` object and are not replayed.
+
+> **Reference implementation divergence**: verified 2026-12-01 against the gateway source. `contextboundary-gw` records the three R4 keys on every decision event, and does not record `endpoint_suspended` or `fallback_endpoint`. R5 events from the current gateway therefore replay as `replay_insufficient`. **This note records the divergence; it does not sanction it.**
 
 Given an intact log + the policy whose hash == events' `policy_hash`:
-1. For each decision span, re-evaluate the named `rule_id` against its `replay_inputs`; assert recomputed `decision` + `rule_id` match recorded → else `log_policy_divergence`. Detectors are not re-run on raw data (none present); replay consumes recorded `detector_firings`.
+1. For each decision span, re-evaluate the named `rule_id` against the inputs above; assert recomputed `decision` + `rule_id` match recorded → else `log_policy_divergence`. Detectors are not re-run on raw data (none present); replay consumes recorded `detector_firings`.
 2. Walk the span tree in seq order, emit the authority path per span: `<agent> as <owner> at <tier> → <action> → <decision> by <rule_id> (<reason>)`, egress spans showing `egress_tier_seen` + `detector_id`.
 3. Output = the reviewer's restated story, provably the one enforced under that exact policy.
 
-With an intact chain and sufficient policy replay evidence, reconstruction without trusting the operator can be claimed only for an `ed25519` seal verified under the key trust conditions in §0. Under `hmac-sha256`, the claim MUST be limited to tamper evidence against outsiders and rogue processes without the shared key.
+With an intact chain and sufficient policy replay evidence, reconstruction without trusting the operator can be claimed only for an `ed25519` seal verified under the key trust conditions in §0.
 
 ## 7. Sink neutrality + profiles
 
@@ -167,13 +164,13 @@ Adds 4 scenarios (21 → 25).
 ## 9. Decisions — RATIFIED 2026-07-10
 - **DA-1 hash algorithm:** default SHA-256, **pluggable + self-describing** (`hash_alg` recorded per event). Old logs stay verifiable after defaults change. Rationale: framework must be configurable, not hardcoded.
 - **DA-2 retention:** expiry is **mandatory** — every seal carries `retention.expires_at`; a session without it is non-conformant. Deletion at expiry MUST leave a signed `session.delete` **tombstone** as evidence of lawful expiry for that session (§4.6). Rationale: audit cannot be open-ended; it must expire.
-- **DA-3 amended 2026-11-30 (ruling A02-4): field renamed, default changed; pluggable and self-describing unchanged.** See §4.5 for `seal_alg` and its `ed25519` default.
+- **DA-3 amended 2026-12-01 (ruling A02-4):** the field is `seal_alg` and the default is `ed25519`. `hmac-sha256` is withdrawn until an implementation exists, because no reference implementation emits or verifies it and a MAC seal cannot support operator independence. Anchoring stays designed and unspecified. Pluggable and self-describing, unchanged. See §4.5.
 
 ## Non-goals (documented)
 Not a SIEM / not real-time alerting. Retention *duration* is deploy-time config (the requirement that it exist is normative — DA-2). Not encryption-at-rest (§1 means no Tier-I content in the log). Detector *correctness* is proven by policy conformance, not here.
 
 ## Changelog
+- 2026-12-01 — v0.2.0 RATIFIED (DA-3 amended). Breaking: the seal algorithm field is `seal_alg`, default `ed25519`; `hmac-sha256` withdrawn. Added: resumption field exception, `seal_kind` checkpoints, the canonical JSON profile and the seal preimage (no longer circular), the explicit privacy allowlist, per-rule replay inputs with `replay_insufficient`, and limits on operator-independent reconstruction and on session-set completeness. Drafted by Hanuman (A-02/A-03 rulings), finalised by Chanakya.
 - 2026-09-20 — v0.1.2. Envelope §2: decision enum extended to the five values of policy-spec §3.9; remediation + deferral band added (`transform_id`, `original_action_hash`, `resulting_action_hash`, `resume_token`, `defer_reason`); the `R1..R5` constraint on `rule_id` dropped. New §2.1. Three reference-implementation divergences recorded (§2.1 `rule_id` `E1`; §3 `envelope.amend`, and `defer` / `deferred.resume` not being chain event types). No mechanics changed and no guarantee restated.
 - 2026-07-10 — v0.1.1 RATIFIED. DA-1/2/3 folded: pluggable self-describing `hash_alg` (default sha-256) and `seal_method` (default hmac-sha256, ed25519/anchored available); mandatory `retention.expires_at` in seal; `session.delete` tombstone event so expiry ≠ suppression; S-AUD-06 added (21→25); §9 moved from open → ratified. No other mechanics changed.
 - 2026-07-10 — v0.1 DRAFT. Envelope, span+parent model, signed hash chain, gap+tamper verification, policy-replay reconstruction, sink-neutral contract, privacy invariant, S-AUD redefinition, open DA-1..3.
-- 2026-11-30 — v0.2.0 pending review. Breaking: renamed the seal algorithm field to `seal_alg` and changed its default to `ed25519`. Clarified resumption field presence, canonical bytes, seal preimage and checkpoints, recorded replay inputs, the privacy allowlist, and the limits of integrity and operator-independent reconstruction claims.

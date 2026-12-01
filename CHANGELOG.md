@@ -1,6 +1,6 @@
 # Changelog
 
-- 2026-11-30 — boundary-audit-spec v0.2.0 pending review: draft the audit mechanics and claim limits, including the seal algorithm field rename and change of default to Ed25519.
+- 2026-12-01 — boundary-audit-spec v0.2.0: audit mechanics specified (seal preimage, canonical JSON, checkpoints, replay inputs, privacy allowlist) and claim limits stated. Breaking: `seal_alg`, default `ed25519`.
 - 2026-11-29 — vendor-tier-matrix: the DPDP, HIPAA and EU AI Act Audit Profile examples are marked as planned for v0.2; only GDPR is specified in v0.1. vendors.md: contribution link fixed.
 - 2026-11-29 — README names the intent-envelope subsystem as out of ContextBoundary 1.0 scope: implemented in the reference gateway, not specified here.
 - 2026-11-29 — AARM gap analysis refreshed: v1.0 still current; T7 cross-agent propagation added to threat coverage; organisational conformance prerequisites stated; comparator with Microsoft's Agent Governance Toolkit added. Implementation status unchanged.
