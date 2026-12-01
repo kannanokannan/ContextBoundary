@@ -1,9 +1,9 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.2.2 (2026-09-20) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; **decision vocabulary §3.9 added 09-20** · License: Apache 2.0
+Version: 0.3.0 (2026-12-01) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; **detectors defined (§3.7) 12-01** · License: Apache 2.0
 
-Supersedes v0.2.1. v0.2.1's only substantive change over v0.2 was the egress-tier correction (§3.2, §3.4, §3.7, §4/R4, examples) — v0.2 inverted the canonical tier direction. v0.2.2 adds §3.9 (decision vocabulary, remediation transforms, deferral) and aligns §3.6 and R4 with it. All other v0.2 content (detectors, obligation shape, domain-reserved, wildcard rejection) is unchanged.
+Supersedes v0.2.2. This revision defines the baseline response detector and its evaluation procedure (§3.7) and updates the detector record schema (§7).
 
 This is the compilable form of the framework: it expresses agent-authority (A1–A4), enforcement (E1–E3), vendor-continuity (V1–V3), and egress tiers as one declarative document a gateway can evaluate. It defines meaning and shape only — not the engine. Engine (D-03): OPA/Rego; the schema stays engine-neutral and a compiler emits Rego from boundary-policy.yaml.
 
@@ -32,6 +32,8 @@ To remove all direction ambiguity in compilation, define a **protection ordinal*
 - Closed by default: anything not permitted is denied (Least Agency, A3).
 - Explainable: every decision names the rule that produced it (feeds audit, D4).
 - Fail-safe classification: a content detector may only ever raise protection (toward Tier I), never lower it; uncertainty escalates (§3.7).
+
+The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
 
 ## 2. Top-level shape
 
@@ -141,20 +143,33 @@ Declared `egress_tier` on a capability is the **floor** (least protection assume
 egress_detectors:
   - id: det:credential-pattern
     description: key/credential shapes (private-key headers, token prefixes, secret-like assignments)
-    match: <bounded pattern set — regex/shape, deploy-time compiled>
-    min_tier: I          # any match raises effective tier to at least Tier I (most protected)
-  - id: det:pii-shape
-    description: known PII shapes (national ID formats, card-number shapes)
-    match: <bounded pattern set>
+    match: credential-patterns
     min_tier: I
 ```
 
-Semantics (in protection ordinal p, higher = more protected):
-- effective_p(response) = max( p(capability.egress_tier), max( p(det.min_tier) for each matching detector ) )
-- Detectors run on response payloads at the crossing, deterministically (bounded regex/shape — no model in path).
-- A match must be auditable: emit `detector_id` alongside `egress_tier_seen`.
+The `det:pii-shape` detector is planned and is not defined in this version.
 
-**Explicit non-goal (ratified):** v0 detectors are a small explicit allowlist, NOT general DLP. Gaps beyond the set are known and documented, not hidden. Expanding the set is a versioned policy change.
+**Detector records and pattern sets.** A policy detector MUST supply `id` (identifier), `description` (human-readable text), `match` (a pattern-set name), and `min_tier` (I, II or III). At deployment the compiler MUST resolve `match` to a named set with `max_payload_chars` (an integer length limit) and `patterns` (an ordered list of regex source strings). An unknown pattern-set name MUST be rejected. The compiled record carries the resolved `pattern_set` and derives `min_protection = p(min_tier)` using §0. `min_protection` is a compiler output.
+
+**Baseline.** An implementation MUST apply at least the `det:credential-pattern` baseline, with `min_tier: I` and the `credential-patterns` set below. The set has `max_payload_chars` of 65,536 UTF-16 code units. Each line is one regex source string, without delimiters or JSON escaping.
+
+```text
+-----BEGIN [A-Z ]*PRIVATE KEY-----
+\b(?:api[_-]?(?:key|secret)|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["']?[A-Za-z0-9_./+=-]{8,}
+\b(?:secret|token)_[A-Za-z0-9_-]{12,}\b
+```
+
+Implementations MAY add patterns. Additions MUST remain bounded and escalate-only. Implementations MUST compile the patterns before evaluating payloads, using ECMAScript `RegExp` semantics with only the `i` flag. The baseline uses literals, character classes and ranges, non-capturing groups, alternation, `*`, `?` and `{n,}` quantifiers, `\b` word boundaries and `\s` whitespace. An implementation in another language MUST reproduce ECMAScript semantics for these constructs, including case-insensitive matching without `u` or `v` and unanchored search as in `RegExp.prototype.test`. See [ECMAScript regular expressions](https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp-regular-expression-objects).
+
+**Evaluation bound for additions.** The baseline patterns contain no nested quantifiers, and the text bound alone bounds their evaluation. For any added pattern, an implementation MUST bound regex evaluation, either with a matching engine that guarantees linear-time matching, or with a per-detector work or time limit. Exhausting that limit MUST count as a match, exactly as an uncertain result does. There is no fixed limit on the number of patterns. A set SHOULD stay small, because each addition widens what escalates.
+
+**Text extraction.** For a response payload at the crossing, the implementation MUST traverse the payload depth-first using ECMAScript `Object.entries` order at each object or array. For ordinary objects this visits own enumerable string keys that are array indices in ascending numeric order, followed by the remaining own enumerable string keys in property creation order. Array elements are visited by their enumerable index keys. Use each scalar's immediate key and ECMAScript `String(value)` to produce `key=value`. For the root scalar or a scalar with an empty key, emit only `value`. Skip `null` and `undefined`. Join entries with a single LF (`\n`). The spec pins enumeration semantics and takes the producer's property order for non-index keys as seen at the gateway. See [ECMAScript object enumeration](https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.entries) and [ordinary object key order](https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinaryownpropertykeys).
+
+**Bounds and uncertainty.** The bound applies to the resulting detector text, including keys, `=` separators and LF separators, measured in UTF-16 code units as in JavaScript `.length`. If extraction fails (the gateway returns `null`) or the text exceeds the detector's `max_payload_chars`, the implementation MUST treat that detector as matched without running its patterns. At the limit, it MUST test the full text. A successful extraction with no entries produces the empty string. The gateway completes extraction before checking length.
+
+**Escalation and audit.** `effective_p(response)` MUST be the maximum of the declared protection floor and the minimum protection of every matching detector. The capability's `egress_tier` supplies the floor. The reference gateway also takes the maximum with a supplied payload tier before testing detectors. Start with the declared protection and an empty `detector_id`, then visit detectors in policy order. A match MUST update effective protection and `detector_id` only if its minimum protection strictly exceeds the current level. The first detector to raise protection to the final level wins. The implementation MUST emit the resulting `egress_tier_seen` alongside that detector's ID, or `null` for `detector_id` when no detector raised protection.
+
+**Explicit non-goal (ratified):** v0 detectors use the explicit baseline and bounded additions. General DLP is outside their scope. The gateway tests the extracted text directly, without Unicode normalisation, decoding of base64, URL, hex or other encodings, or case folding beyond the regex `i` flag. Matches that require those transformations are known coverage gaps. Expanding the set is a versioned policy change.
 
 **Explicit non-goal (ratified, D-A 2026-09-18):** v0 detectors classify **response** payloads only. Request payloads — the arguments and prompts sent outward — are not classified by this specification. An invocation is authorized by R1–R3 before dispatch; its content is not inspected. Implementations MUST NOT claim that outbound request content is classified under v0.
 
@@ -272,7 +287,7 @@ metadata: {name: prod, description: strict run estate, default_decision: deny}
 tiers: [{id: T0},{id: T1},{id: T2},{id: T3}]
 egress_tiers: [{id: I},{id: II},{id: III}]     # canon: I most protected
 egress_detectors:
-  - {id: det:credential-pattern, description: key/credential shapes, match: bounded-pattern-set, min_tier: I}
+  - {id: det:credential-pattern, description: key/credential shapes, match: credential-patterns, min_tier: I}
 identities:
   - id: agent:run-l1
     accountable_owner: role:run-lead-apac
@@ -305,8 +320,12 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
     "egress_tiers": {"type":"array","items":{"type":"object","required":["id"],
       "properties":{"id":{"enum":["I","II","III"]}}}},
     "egress_detectors": {"type":"array","items":{"type":"object",
-      "required":["id","match","min_tier"],
-      "properties":{"min_tier":{"enum":["I","II","III"]}}}},
+      "required":["id","description","match","min_tier"],
+      "properties":{
+        "id":{"type":"string"},
+        "description":{"type":"string"},
+        "match":{"type":"string"},
+        "min_tier":{"enum":["I","II","III"]}}}},
     "identities": {"type":"array","items":{"type":"object",
       "required":["id","accountable_owner","autonomy_tier"],
       "properties":{"trusted_sources":{"type":"array","items":{"type":"string","pattern":"^[^*?]+$"}}}}},
@@ -319,6 +338,7 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
 }
 ```
 Notes:
+- Each `egress_detectors[].match` refers to a named pattern set in the compiler's catalogue. `max_payload_chars` and `patterns` are fields on that set. The compiler resolves the set and derives `min_protection` as specified in §3.7.
 - `default_decision` excludes `allow` — closed-by-default is structural.
 - `tiers[].domain` disallowed: reserved for v1 (Q1).
 - `trusted_sources` items reject wildcard characters (Q2).
@@ -332,6 +352,7 @@ Notes:
 - Q4 egress: hybrid — declared floor + escalate-only detectors; escalate on uncertainty; NOT general DLP. (§3.7)
 
 ## Changelog
+- 2026-12-01 — **v0.3.0.** §3.7 defines the `det:credential-pattern` baseline (three patterns, verbatim from the reference gateway), the ECMAScript regex dialect, text extraction, the 65,536 UTF-16 code-unit bound, uncertainty-as-match, an evaluation bound for added patterns, and which `detector_id` is recorded. Known gaps (no normalisation or decoding) are stated. §6 example B names the real pattern set. §7 detector schema updated. BCP 14 boilerplate added. Breaking: `det:pii-shape` removed from the defined set (planned). Drafted by Hanuman, finalised by Chanakya.
 - 2026-09-20 — **v0.2.2.** §3.9 added: the closed five-value decision vocabulary, the three-transform remediation allowlist (`strip_field`, `redact_match`, `clamp_tier`) with its narrowing-only and no-silent-no-op invariants, and deferral. §3.6 decision enum and R4 updated to match. The section documents behaviour the reference gateway already implemented and no specification stated; the version bump and this entry were omitted when it was added and are recorded here. Scope note corrected: `defer` is exercised by no scenario in the conformance corpus.
 - 2026-07-09 — **v0.2.1. Egress-tier direction corrected to canon (context-stack GLOSSARY / ContextBoundary CLAUDE.md: Tier I most restrictive, DO NOT INVERT).** v0.1 and v0.2 inverted it (I=freely-crossable) — an implementation error flagged by the 07-09 build log (ambiguity #2). Added §0 protection ordinal to fix direction unambiguously; §3.2 relabelled; capability.egress_tier reinterpreted as sensitivity floor; §3.7 detectors escalate toward Tier I (credential min_tier I, not III); R4 restated as "data more protected than crossing ceiling → deny"; Example B read-secrets → Tier I, detector → Tier I; compiler must map I→p3 explicitly. All other v0.2 content unchanged. This update replaces the v0.2/v0.1 files currently in docs/.
 - 2026-07-09 — v0.2 (superseded). §8 folded in: egress_detectors, obligation shape, domain reserved, wildcard rejection. Contained the tier inversion.
