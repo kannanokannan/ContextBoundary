@@ -1,6 +1,6 @@
 # Egress Tier Classification
 
-Version: 0.2.0 (2026-12-02) · Pending review (G2.8 keyword pass)
+Version: 0.2.0 (2026-12-02)
 
 ContextBoundary defines three egress tiers. The classification governs where data is permitted to flow, not merely how sensitive it is. Tier I is the most restrictive. The adopting organization MUST NOT permit Tier I data to leave the system by default; the exceptions are the crossing rules below. Tier III is the least restrictive. The adopting organization MAY permit Tier III egress via explicit per-call API escalation. All tiers are deployment-agnostic.
 
@@ -8,7 +8,7 @@ Specific regulations map their own categories onto these tiers through Audit Pro
 
 The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
 
-Examples, data profile descriptions, rationale, notes and the changelog are informative. The crossing and assignment rules are organizational obligations.
+Examples, data profile descriptions, target infrastructure boundaries, technical connectivity, rationale, notes and the changelog are informative: the infrastructure and connectivity paragraphs describe a reference architecture, not a requirement. The egress, crossing and assignment rules are organizational obligations.
 
 ---
 
@@ -16,15 +16,11 @@ Examples, data profile descriptions, rationale, notes and the changelog are info
 
 ### Tier I — Never Leaves the System by Default
 
-**Egress rule.** The adopting organization MUST NOT permit Tier I data to cross out of the Customer Sovereign Zone under any default condition. The adopting organization MUST NOT let any API call, external inference endpoint, or external logging pipeline receive Tier I data in raw or identifying form.
-
-TODO(chanakya): strength — do the absolute raw/identifying-form restrictions in the second sentence also apply under the stated in-jurisdiction and regulatory exceptions? Preserve both clauses pending clarification.
+**Egress rule.** The adopting organization MUST NOT permit Tier I data to cross out of the Customer Sovereign Zone under any default condition. By default, the adopting organization MUST NOT let any API call, external inference endpoint, or external logging pipeline receive Tier I data in raw or identifying form. The crossing rules below are the only exceptions.
 
 **Data profile.** Highly regulated, classified, or legally constrained data. Personally Identifiable Information (PII) covered under GDPR, DPDP, or LGPD special categories. Personal Health Information (PHI) covered under HIPAA. Classified defence data. ITAR-restricted materials. Specific categories of financial data under RBI or other sovereign banking regulators. Trade secrets and intellectual property where exposure is an existential risk. Biometric data. Identity documents.
 
 **Target infrastructure boundary.** On-premises physical clusters, sovereign enclaves operated entirely within customer jurisdiction, or fully air-gapped deployments. No public internet path.
-
-TODO(chanakya): strength — are the Tier I target infrastructure and connectivity profiles (including no public internet path, internal CAs and internal identity providers) and Tier II federated identity mandatory controls or illustrative target architecture — MUST or SHOULD?
 
 **Technical connectivity.** Physical fibre connections, hardware diodes for one-way transfer, internal-only network paths. Internal Certificate Authorities. Identity providers operating entirely within the customer's network perimeter.
 
@@ -45,7 +41,7 @@ TODO(chanakya): strength — are the Tier I target infrastructure and connectivi
 
 **Target infrastructure boundary.** Secure Virtual Private Cloud (VPC), Bring Your Own Cloud (BYOC) enclave, or dedicated tenant on a managed AI platform. Self-hosted gateways with DLP integration.
 
-**Technical connectivity.** Site-to-site VPN, dedicated network interconnects, or managed private connectivity. Federated identity from the customer's identity provider. The adopting organization MUST NOT allow shared service accounts.
+**Technical connectivity.** Site-to-site VPN, dedicated network interconnects, or managed private connectivity. Federated identity from the customer's identity provider. No shared service accounts.
 
 **Examples (illustrative).** Internal Standard Operating Procedures (SOPs). Customer support transcripts with PII redacted. Anonymised usage analytics. Internal financial planning documents (non-disclosed). Product roadmap documents.
 
@@ -111,4 +107,4 @@ The adopting organization MUST record explicit classification metadata for every
 
 ## Changelog
 
-- 2026-12-02 — v0.2.0 pending review. G2.8 keyword pass with named organizational subjects and unchanged crossing conditions.
+- 2026-12-02 — v0.2.0. Target infrastructure and connectivity marked informative (reference architecture). The Tier I raw-form restriction is scoped to the default, with the crossing rules as the only exceptions (ruling A03 X3-1). G2.8 keyword pass with named organizational subjects and unchanged crossing conditions.

@@ -2,7 +2,7 @@
 
 **A ContextBoundary control for model and vendor availability risk.**
 
-Version: 0.2 (2026-12-02) · Pending review (G2.8 keyword pass) · License: Apache 2.0
+Version: 0.2 (2026-12-02) · License: Apache 2.0
 
 The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
 
@@ -30,15 +30,11 @@ June 2026 made this concrete: a government export directive suspended access to 
 
 ## The control
 
-**V1 — Continuity classification.** The operator MUST assign every LLM and Compute Vendor endpoint in the Atlas a Continuity Class, including provider nationality and known export/regulatory exposure.
+**V1 — Continuity classification.** The operator MUST assign every LLM and Compute Vendor endpoint in the Atlas a Continuity Class, and MUST record provider nationality and known export or regulatory exposure in the Atlas. These attributes are operator-side records; the policy schema carries only `continuity_class` (policy-spec §3.5).
 
-TODO(chanakya): V1 requires nationality and exposure attributes in the Atlas; the policy-spec endpoint shape requires a continuity_class but does not specify those attributes. Confirm whether these remain operator-side records outside the machine schema.
+**V2 — Fallback pre-classification.** The operator MUST provide each workload above a defined criticality at least one Fallback Endpoint, pre-classified against all three axes. The implementation MUST NOT reroute to an unclassified endpoint — the same silent-crossing rule the framework already enforces. The criticality threshold and the three-axis classification are operator-side; the machine-checkable part is that fallbacks are declared in policy and equal-or-stricter (policy-spec §3.5, R5).
 
-**V2 — Fallback pre-classification.** The operator MUST provide each workload above a defined criticality at least one Fallback Endpoint, pre-classified against all three axes. The implementation MUST NOT reroute to an unclassified endpoint — the same silent-crossing rule the framework already enforces.
-
-TODO(chanakya): V2's above-criticality minimum and all-three-axes classification have no corresponding validation rule in the policy spec. Confirm their operator-side scope; the policy spec itself requires pre-classified fallbacks.
-
-**V3 — Suspension handling.** On suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. If none qualifies, the implementation MUST deny with `no_fallback`. The operator MUST treat the reroute as a governed crossing. The implementation MUST audit the decision. The implementation MUST NOT silently fail over to an unapproved zone.
+**V3 — Suspension handling.** On suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. If no fallback is declared, the implementation MUST deny with `no_fallback`; if fallbacks are declared but none qualifies, it MUST deny with `no_valid_fallback`. The operator MUST treat the reroute as a governed crossing. The implementation MUST audit the decision. The implementation MUST NOT silently fail over to an unapproved zone.
 
 ---
 
@@ -67,6 +63,6 @@ Export and availability exposure is a moving target. The EU AI Act's own calenda
 
 ## Changelog
 
-- **2026-12-02** — v0.2 pending review. Expressed V1–V3 using BCP 14; aligned V3 no-fallback handling with A03 X3-8 and policy-spec R5.
+- **2026-12-02** — v0.2. Expressed V1–V3 using BCP 14; aligned V3 no-fallback handling with A03 X3-8 and policy-spec R5.
 
 - **2026-07-06** — v0.1 created. Vendor/model availability control (V1 continuity classification, V2 fallback pre-classification, V3 suspension handling) specified, prompted by the June 2026 frontier-model export suspension, and mapped to the Endpoint Atlas and Vendor Tier axis. EU AI Act timing note updated to reflect the provisional Digital Omnibus revision. Registered in the public index files.

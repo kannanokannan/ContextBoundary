@@ -2,7 +2,7 @@
 
 **A ContextBoundary runtime control set for agentic AI.**
 
-Version: 0.2 (2026-12-02) · Pending review (G2.8 keyword pass) · License: Apache 2.0
+Version: 0.2 (2026-12-02) · License: Apache 2.0
 
 The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
 
@@ -22,13 +22,9 @@ The base ContextBoundary framework governs *data egress*. Agent authority adds a
 
 **E1 — Identity at invocation.** The implementation MUST bind every tool or agent-to-agent invocation to the accountable identity of the calling agent (governance A1). The implementation MUST record the agent, accountable owner, Autonomy Tier in force and invocation in the audit record. The implementation MUST deny an invocation with a missing or unverified identity, recording `rule_id: E1` and `reason: identity_unverified`. The implementation MUST block invocations that cannot be bound to an accountable identity. This extends the existing Sovereign Egress logging obligation from data crossings to action crossings.
 
-**E2 — Autonomy-tier gating.** The implementation MUST gate discovery, invocation and approval requirements on the agent's Autonomy Tier (governance A2). The implementation MUST keep capability visibility as a separate grant; a higher tier does not widen discovery by default. The implementation MUST use the approval path defined for the crossing when actions exceed the agent's tier. This applies the framework's existing approval-workflow and invocation-control posture to agent autonomy.
+**E2 — Autonomy-tier gating.** The implementation MUST gate discovery, invocation and approval requirements on the agent's Autonomy Tier (governance A2). Capability visibility is a separate grant: the implementation MUST apply each capability's `discover_min_tier` and the agent's `trusted_sources` at discovery (policy-spec §3.4, R2), so a higher tier alone does not widen discovery. When an invocation exceeds the agent's tier, the implementation MUST return `approve` with an obligation if the capability declares an approval path, and MUST deny otherwise (policy-spec R3). This applies the framework's existing approval-workflow and invocation-control posture to agent autonomy.
 
-TODO(chanakya): E2's above-tier approval path is unconditional here, whereas policy-spec R3 distinguishes approvable invocations from under-tier invocations without an approval path (deny). Confirm whether E2's clause is intended to require an approval path for every such crossing. Also confirm the meaning of a separate visibility grant relative to policy-spec's discovery minimum tier and trusted-source predicates.
-
-**E3 — Tool supply-chain filtering.** The implementation MUST make discoverable only tools and MCP capabilities whose source carries an acceptable trust classification (governance A4). The implementation MUST filter untrusted-source capabilities at discovery, before invocation is possible. Exposing an available capability already reveals information and increases risk.
-
-TODO(chanakya): E3 refers to acceptable trust classification; policy-spec v0.5.0 requires exact trusted-source IDs and a discovery minimum tier, with a source-trust recheck at invocation. Confirm the relationship between classification and the exact-ID grant rather than treating them as interchangeable.
+**E3 — Tool supply-chain filtering.** The implementation MUST make discoverable only tools and MCP capabilities whose source is listed, by exact ID, in the agent's `trusted_sources` (governance A4; policy-spec §3.3, R2). The implementation MUST recheck source trust at invocation, before R3. The implementation MUST filter untrusted-source capabilities at discovery, before invocation is possible. Exposing an available capability already reveals information and increases risk.
 
 ---
 
@@ -55,6 +51,6 @@ No new axis is introduced. The implementation MUST enforce agent authority throu
 
 ## Changelog
 
-- **2026-12-02** — v0.2 pending review. Expressed E1–E3 in BCP 14 and named obligated parties, with overlaps reviewed against policy-spec v0.5.0.
+- **2026-12-02** — v0.2. E2 and E3 stated in the policy spec's terms (`discover_min_tier`, exact-ID `trusted_sources`, the R3 approve-or-deny rule). Expressed E1–E3 in BCP 14 and named obligated parties, with overlaps reviewed against policy-spec v0.5.0.
 
 - **2026-07-06** — v0.1 created. Three runtime controls (E1 identity-at-invocation, E2 autonomy-tier gating, E3 tool supply-chain filtering) specified and mapped to existing ContextBoundary concepts. Registered in `README.md`, `llms.txt`, `llms-full.txt`, and `ARCHITECTURE.md`.

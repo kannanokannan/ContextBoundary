@@ -2,7 +2,7 @@
 
 **AI Data Egress Governance Specification**
 
-Version: 0.2 (2026-12-02) · Pending review (G2.8 keyword pass) · Read time: ~12 minutes · License: Apache 2.0
+Version: 0.2 (2026-12-02) · Read time: ~12 minutes · License: Apache 2.0
 
 ---
 
@@ -191,4 +191,4 @@ The adopting organization MUST keep runtime placement decisions (Sthala) distinc
 
 ## Changelog
 
-- 2026-12-02 — v0.2 pending review. G2.8 keyword pass on organizational obligations; the Five Boundary Zones, Audit Profiles and Endpoint Atlas are marked informative.
+- 2026-12-02 — v0.2. G2.8 keyword pass on organizational obligations; the Five Boundary Zones, Audit Profiles and Endpoint Atlas are marked informative.

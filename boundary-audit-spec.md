@@ -1,7 +1,7 @@
 # Boundary Audit Spec (D4)
 
 **The evidential half of the thesis: reconstruct what happened from logs + policy alone.**
-Version 0.2.2 (2026-12-02) · Status: **Pending review (G2.8 keyword pass)** · Author: Kannan
+Version 0.2.2 (2026-12-02) · Status: **RATIFIED** (DA-1/2 2026-07-10; DA-3 amended 2026-12-01) · Author: Kannan
 Normative. Belongs in the ContextBoundary framework repo (not the gateway). Pairs with boundary-policy-spec.md v0.5.0 and boundary-conformance-scenarios.md v0.3.1.
 Supersedes v0.2.1. This draft expresses existing legacy requirements with explicit BCP 14 keywords.
 
@@ -63,9 +63,7 @@ A resumption is an ordinary decision event whose `action.type` is `deferred.resu
 
 If the deferred record cannot be retrieved, the resumption MUST be denied with reason `deferred_record_unavailable`. That event MUST carry `resume_token` and MUST omit `resulting_action_hash`, because no action exists to hash.
 
-> **Reference implementation divergence** — verified 2026-09-20 against the gateway source. `contextboundary-gw` emits `rule_id: "E1"` on pre-rule identity failures (`identity_unverified`, `replay_detected`). `E1` is an enforcement-control id (agent-authority-enforcement.md), not one of the five canonical rules, so a verifier written from the former `R1..R5` constraint would reject a valid record. The constraint is dropped above; which ids are admissible follows from the rule set in force. **This note records the divergence; it does not sanction it.**
-
-TODO(chanakya): §2.1 describes E1 as an unsanctioned divergence, but A02-5 and policy-spec v0.5.0 now specify the invocation identity outcome. Resolve the historical divergence note's status.
+**Admissible `rule_id` values.** A decision event's `rule_id` MUST be one of the rules in force (R1–R5) or `E1`. An implementation MUST record `rule_id: "E1"` for a pre-rule identity failure (`identity_unverified`, `replay_detected`), as policy-spec v0.5.0 §4 R1 now specifies. A verifier MUST accept `E1`. (This was recorded on 2026-09-20 as an unsanctioned divergence. Ruling A02-5 adopted it.)
 
 ## 3. Spans and event types
 
@@ -167,7 +165,7 @@ A conformant sink MUST preserve per-session ordering, exact values, chain fields
 - **S-AUD-06** (expiry ≠ suppression): the harness MUST accept a deleted expired session with a valid tombstone as lawful. The harness MUST expect `gap_detected` for the same session with events gone and no tombstone.
 Adds 4 scenarios (21 → 25).
 
-TODO(chanakya): §8 retains the provisional scenario assertions and count; the corpus and A02-7 require reconciliation in G3. Is S-AUD-02 replay equivalence to remain a separate assertion from ordered evidence, and which proposed scenarios will become executable?
+> **Pending G3.** This section is the 2026-07 projection, kept as history. Ruling A02-2 makes replay equivalence a required scenario **separate** from ordered evidence (S-AUD-02). Which of S-AUD-03 to S-AUD-06 become executable, and how S-AUD-01 covers allow, deny and step_up (ruling A02-7), is decided in G3. The live corpus and its counts are the gateway's generated `CONFORMANCE.md`.
 
 ## 9. Decisions — RATIFIED 2026-07-10
 - **DA-1 hash algorithm:** the implementation MUST default to SHA-256. The implementation MUST use pluggable, self-describing algorithms (`hash_alg` recorded per event). The verifier MUST keep old logs verifiable after defaults change. Rationale: framework must be configurable, not hardcoded.
@@ -178,7 +176,7 @@ TODO(chanakya): §8 retains the provisional scenario assertions and count; the c
 Not a SIEM / not real-time alerting. The operator MUST configure retention duration at deploy time (DA-2). Not encryption-at-rest (§1 means no Tier-I content in the log). Detector *correctness* is proven by policy conformance, not here.
 
 ## Changelog
-- 2026-12-02 — v0.2.2 pending review. G2.8 keyword pass on legacy requirements, with explicit obligated parties.
+- 2026-12-02 — v0.2.2. G2.8 keyword pass on the remaining requirements, with named subjects. §2.1: `E1` is an admissible `rule_id` (ruling A02-5 adopts the 2026-09-20 divergence). §8 marked pending G3. No other requirement added or removed.
 - 2026-12-01 — v0.2.1. R4 replay derives the ceiling from the recorded identity and its policy-bound endpoint (policy-spec v0.4.0), with an optional tightening tag.
 - 2026-12-01 — v0.2.0 RATIFIED (DA-3 amended). Breaking: the seal algorithm field is `seal_alg`, default `ed25519`; `hmac-sha256` withdrawn. Added: resumption field exception, `seal_kind` checkpoints, the canonical JSON profile and the seal preimage (no longer circular), the explicit privacy allowlist, per-rule replay inputs with `replay_insufficient`, and limits on operator-independent reconstruction and on session-set completeness. Drafted by Hanuman (A-02/A-03 rulings), finalised by Chanakya.
 - 2026-09-20 — v0.1.2. Envelope §2: decision enum extended to the five values of policy-spec §3.9; remediation + deferral band added (`transform_id`, `original_action_hash`, `resulting_action_hash`, `resume_token`, `defer_reason`); the `R1..R5` constraint on `rule_id` dropped. New §2.1. Three reference-implementation divergences recorded (§2.1 `rule_id` `E1`; §3 `envelope.amend`, and `defer` / `deferred.resume` not being chain event types). No mechanics changed and no guarantee restated.

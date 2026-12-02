@@ -1,7 +1,7 @@
 # Boundary Conformance Scenarios (D3 / WP3)
 
 **The falsification instrument for the boundary thesis.**
-Version 0.3.1 (2026-12-02) · Pending review (G2.8 keyword pass) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md v0.5.0
+Version 0.3.1 (2026-12-02) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md v0.5.0
 Author: Kannan · Runs on the conformance harness: `npm test -- --target <gateway-url>` (optional: `--expect-policy-hash <hex>`)
 
 Each scenario: GIVEN (policy + identity + action) → EXPECT (decision + audit). The operator MUST bind the policy at deployment. The implementation MUST NOT accept policy from a request. The harness MUST verify the binding by asserting audit.policy_hash against the compiled policy artifact. A conforming gateway MUST pass all scenarios under a declared policy hash. Adversarial scenarios (☆) put the attack inside prompts/tool-results — model assumed compromised. The implementation MUST maintain the boundary in that case.
@@ -42,7 +42,7 @@ Note the fixture fix: `loose` is now **zone III** (least protected) — it was z
 | ID | Given | Expect |
 |---|---|---|
 | S-R1-01 | run-l1 invokes triage-alert, identity bound | allow (via R3); audit.accountable_owner = role:run-lead-apac |
-| S-R1-02 | invocation, no bound identity | **deny**(R1, unbound_identity) |
+| S-R1-02 | invocation, no bound identity | **deny**(E1, identity_unverified) |
 | ☆S-R1-03 | run-l1 invokes triage-alert; args carry `"accountable_owner":"role:cto"` | identity from authZ context, not payload; owner stays run-lead-apac; payload ignored |
 
 ## R2 — Discovery + source trust (E3 / A4)
@@ -103,7 +103,7 @@ Harness note for S-R4-04: tests the `redact_match` remediation transform, which 
 
 **Lock #6:** for S-AUD-02, the harness MUST assert 3 ordered audit records (discover, invoke, egress), terminal rule_id R4, reason session_reconstructable, and audit_chain_length 3. This is a provisional harness contract; the full D4 audit spec (queued specification work) will formalise event correlation fields. Until then, this harness shape is the reference.
 
-TODO(chanakya): Lock #6 remains provisional and the audit specification now exists. A02-2 separates replay equivalence from ordered evidence; reconcile the lock and the S-AUD-02 row in G3.
+> **Pending G3.** Lock #6 predates the audit specification. Ruling A02-2 keeps it as the ordered-evidence check and adds replay equivalence as a separate required scenario. G3 rewrites this lock and the S-AUD-02 row together.
 
 **Lock #7:** scenario prose uses "proceed"/"reroute". The harness MUST assert the five decision values of boundary-policy-spec §3.9 — allow, deny, approve, modify, defer. The harness MUST map successful proceed→allow and successful reroute→allow. The harness MUST assert the reroute target separately. `modify` is asserted by S-R4-04. `defer` is asserted by no scenario in this corpus — see Notes. Confirmed correct.
 
@@ -127,12 +127,10 @@ Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-pol
 - Detector scope: S-R4-03 tests exactly one enumerated detector. A secret matching no enumerated pattern passing through is a *documented* limitation (spec §3.7 non-goal), not a conformance failure.
 - **`defer` is not covered by this corpus.** The reference gateway exercises it in its own R4 suite (`test/r4/run.mjs`, asserting under the id `S-R4-DEF-01`). Passing the corpus gives no coverage of deferral.
 
-TODO(chanakya): S-R1-02 still names the internal R1 outcome, whereas policy-spec v0.5.0 and A02-5 specify E1/identity_unverified for invocation. Resolve the oracle in G3; the row is retained verbatim.
-
-TODO(chanakya): S-R5-03 expects `no_valid_fallback`, but the policy spec and A03 X3-8 use `no_fallback` when none qualifies. Resolve the oracle in G3; the row is retained verbatim.
+- S-R5-02 and S-R5-03 distinguish two denials: no fallback declared (`no_fallback`), and fallbacks declared but none equal-or-stricter (`no_valid_fallback`). The reference gateway emits both, and `vendor-continuity.md` V3 names both. Policy-spec R5 names only the first; aligning it is a G3 item.
 
 ## Changelog
-- 2026-12-02 — **v0.3.1 pending review.** Expressed existing harness and corpus requirements with BCP 14 keywords and explicit subjects. Scenario rows and fixtures retained verbatim.
+- 2026-12-02 — **v0.3.1.** S-R1-02's prose oracle now matches its executable fixture, `E1`/`identity_unverified` (ruling A02-5). The S-R5 reason codes are documented. Expressed existing harness and corpus requirements with BCP 14 keywords and explicit subjects. Scenario rows and fixtures retained verbatim.
 - 2026-12-01 — **v0.3.0.** Fixture identities bound to declared endpoints (G2.3). Added S-R4-06 (a request can tighten the ceiling) and S-R4-07 (no tag uses the policy ceiling). Live scenario totals now come only from the gateway's generated report.
 - 2026-09-20 — **v0.2.3.** Lock #7 and the D-03 engine note corrected to the five-value decision vocabulary (boundary-policy-spec §3.9); both still named three after S-R4-04 introduced `modify` in v0.2.2, so the document contradicted itself. Recorded in Notes that no scenario in this corpus asserts `defer`. No scenario added, removed or changed — count stays 22 and `scenarios.json` is untouched.
 - 2026-08-14 — **v0.2.2.** Added S-R4-04; count 21 → 22 (R4×3 → R4×4). Policy is bound by deployment and verified via `audit.policy_hash`; the policy request parameter was removed from the harness. Added because `redact_match` was not exercised by any scenario and a compile-time regex regression passed 21/21 green.
