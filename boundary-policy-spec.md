@@ -1,9 +1,9 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.4.0 (2026-12-01) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; **R4 ceiling bound to the identity's endpoint (G2.3) 12-01** · License: Apache 2.0
+Version: 0.5.0 (2026-12-01) · Status: **Pending review (G2.8 keyword pass)** · License: Apache 2.0
 
-Supersedes v0.3.1. This revision binds the R4 ceiling to the identity's policy-declared receiving endpoint.
+Supersedes v0.4.0. This draft makes the existing requirements explicit using BCP 14 keywords and aligns the identity outcome with ruling A02-5.
 
 This is the compilable form of the framework: it expresses agent-authority (A1–A4), enforcement (E1–E3), vendor-continuity (V1–V3), and egress tiers as one declarative document a gateway can evaluate. It defines meaning and shape only — not the engine. Engine (D-03): OPA/Rego; the schema stays engine-neutral and a compiler emits Rego from boundary-policy.yaml.
 
@@ -15,25 +15,28 @@ Per the locked framework (context-stack GLOSSARY, restated in ContextBoundary CL
 
 | Tier | Rule | Protection |
 |---|---|---|
-| **I** | never leaves the system by default (sovereign data, PII, secrets) | **most** restrictive |
-| **II** | anonymised or aggregated only, with consent or contractual basis (derived insights) | mid |
-| **III** | explicit per-call escalation (public / sanctioned lookups) | **least** restrictive |
+| **I** | The implementation MUST NOT permit Tier-I data to leave the system by default (sovereign data, PII, secrets) | **most** restrictive |
+| **II** | The implementation MAY permit Tier-II data to cross only if anonymised or aggregated, with consent or contractual basis (derived insights) | mid |
+| **III** | The implementation MUST require explicit per-call escalation (public / sanctioned lookups) | **least** restrictive |
 
-**Lower number = higher protection. DO NOT INVERT.** v0.1/v0.2 had this backwards (I=freely-crossable). Corrected throughout v0.2.1.
+**Lower number = higher protection. The compiler MUST NOT invert this order.** v0.1/v0.2 had this backwards (I=freely-crossable). Corrected throughout v0.2.1.
 
-To remove all direction ambiguity in compilation, define a **protection ordinal** p: p(I)=3, p(II)=2, p(III)=1 (higher p = more protected). All egress comparisons below are stated in p.
+To remove all direction ambiguity in compilation, the compiler MUST define the **protection ordinal** p as p(I)=3, p(II)=2, p(III)=1 (higher p = more protected). The implementation MUST express all egress comparisons in p.
 
 ---
 
 ## 1. Design constraints
 
-- Deterministic: same policy + same request → same decision, always. No model in the path.
-- Deploy-time compilable: policy compiles to lookup structures at deploy, not interpreted per request (edge CPU-ms limit).
-- Closed by default: anything not permitted is denied (Least Agency, A3).
-- Explainable: every decision names the rule that produced it (feeds audit, D4).
-- Fail-safe classification: a content detector may only ever raise protection (toward Tier I), never lower it; uncertainty escalates (§3.7).
+- Deterministic: the implementation MUST return the same decision for the same policy and request. The implementation MUST NOT use a model in the decision path.
+- Deploy-time compilable: the compiler MUST compile policy to lookup structures at deploy time. The implementation MUST NOT interpret the policy per request (edge CPU-ms limit).
+- Closed by default: the implementation MUST deny anything not permitted (Least Agency, A3).
+  TODO(chanakya): strength — "anything not permitted is denied" — MUST or SHOULD? The existing `default_decision` value `approve` remains in tension with this clause; A02-3 is reserved for its separate compiler change.
+- Explainable: the implementation MUST name the deciding rule in every decision (feeds audit, D4).
+- Fail-safe classification: a content detector MAY raise protection toward Tier I. A content detector MUST NOT lower protection. The implementation MUST escalate uncertainty (§3.7).
 
 The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
+
+Examples, worked examples (§5, §6), notes and the changelog are informative.
 
 ## 2. Top-level shape
 
@@ -54,10 +57,12 @@ endpoints:         # upstream model/compute endpoints for continuity (V1-V3)
 audit:             # what each crossing must emit (D4)
 ```
 
+TODO(chanakya): strength — "`default_decision: deny`" in the top-level shape — MUST or SHOULD? The schema requires an explicit value and also admits `approve`; the shape alone does not settle whether `deny` is mandatory as a default.
+
 ## 3. Blocks
 
 ### 3.1 tiers (A2, A3)
-Ordered list; index = authority level. Discovery/invocation compare against these.
+The policy author MUST order tiers by index as authority levels. The implementation MUST compare discovery and invocation against these ordinals.
 ```yaml
 tiers:
   - id: T0            # narrate-only: no tool action
@@ -65,9 +70,9 @@ tiers:
   - id: T2            # act on tier-II data, still within approved set
   - id: T3            # bounded autonomous within an approved envelope
 ```
-Rule of meaning: a grant of Tn implies Tn and below. Escalation is explicit (a grant), never implicit.
-Q1 ratified: single global ordinal ladder (T0<T1<T2<T3). `domain` is **reserved for v1**; validators reject `domain` under contextboundary/v0.
-NB: autonomy tiers (T-series) and egress tiers (roman) are independent axes with opposite intuitions — T higher = more authority; egress lower number = more protection. Keep them lexically distinct (T0..T3 vs I/II/III) to avoid the collision that caused the v0.2 error.
+The implementation MUST treat a grant of Tn as including Tn and below. The implementation MUST require an explicit grant for escalation.
+Q1 ratified: the implementation MUST use a single global ordinal ladder (T0<T1<T2<T3). `domain` is **reserved for v1**. The validator MUST reject `domain` under contextboundary/v0.
+NB: autonomy tiers (T-series) and egress tiers (roman) are independent axes with opposite intuitions — T higher = more authority; egress lower number = more protection. The policy author MUST keep them lexically distinct (T0..T3 vs I/II/III) to avoid the collision that caused the v0.2 error.
 
 ### 3.2 egress_tiers (CANON direction — §0)
 ```yaml
@@ -76,7 +81,7 @@ egress_tiers:
   - id: II            # anonymised or aggregated, consent or contract (p=2)
   - id: III           # explicit per-call escalation        (p=1, LEAST restrictive)
 ```
-A capability's `egress_tier` is the **sensitivity of the data it can surface** (a tool that can surface secrets/PII is Tier I). The crossing's **ceiling** is the most-protected tier permitted to cross. Policy sets it through the calling identity's endpoint `zone` (§3.3, §3.5). A Tier-II ceiling permits Tier II and Tier III before any action-level tightening under R4.
+The policy author MUST set a capability's `egress_tier` to the **sensitivity of the data it can surface** (a tool that can surface secrets/PII is Tier I). The crossing's **ceiling** is the most-protected tier permitted to cross. The implementation MUST derive it from the calling identity's policy-bound endpoint `zone` (§3.3, §3.5). A Tier-II ceiling permits Tier II and Tier III before any action-level tightening under R4.
 
 ### 3.3 identities (A1 accountable owner, A2 tier, A4 supply)
 ```yaml
@@ -88,10 +93,10 @@ identities:
     endpoint: endpoint:primary               # REQUIRED — declared receiving endpoint (§3.5)
 ```
 Validation:
-- No `accountable_owner` → schema validation fails (E1 has nothing to bind).
+- The validator MUST reject an identity without `accountable_owner` (E1 has nothing to bind).
 - The compiler MUST reject an identity whose `endpoint` is missing, is empty, or names no declared endpoint.
-- Q2 ratified: `trusted_sources` = exact source IDs only; no wildcards/patterns. Silent trust expansion is the failure A4 exists to prevent.
-- Empty `trusted_sources` → validator **warning** (not block): agent can discover nothing — legal but almost certainly a mistake.
+- Q2 ratified: the policy author MUST use exact source IDs in `trusted_sources`. The policy author MUST NOT use wildcards or patterns. Silent trust expansion is the failure A4 exists to prevent.
+- The validator MUST accept empty `trusted_sources` and issue a warning. The implementation MUST return no discoverable capabilities for an identity with empty `trusted_sources`. This configuration is legal but almost certainly a mistake.
 
 ### 3.4 capabilities (E2 tier gate, E3 source filter, egress sensitivity)
 ```yaml
@@ -103,7 +108,7 @@ capabilities:
     egress_tier: II                          # sensitivity FLOOR of data it surfaces (§0, §3.7)
     requires_approval: false
 ```
-Discovery (E3): a capability is returned at `server/discover`/`tools/list` only if agent.tier ≥ discover_min_tier AND capability.source ∈ agent.trusted_sources (exact match). Otherwise invisible — not denied-on-use, invisible.
+Discovery (E3): the implementation MUST return a capability at `server/discover`/`tools/list` only if agent.tier ≥ discover_min_tier AND capability.source ∈ agent.trusted_sources (exact match). Other capabilities are invisible at discovery.
 
 ### 3.5 endpoints (V1 class, V2 fallback, V3 suspension)
 ```yaml
@@ -117,10 +122,10 @@ endpoints:
     zone: II
     fallbacks: []
 ```
-Reroute rule (V3): on suspension, route only to a fallback whose `zone` is equal-or-stricter (equal-or-higher protection, p). None → deny + audit. Never silent.
+The policy author MUST pre-classify fallback endpoints. Reroute rule (V3): on suspension, the implementation MUST route only to a fallback whose `zone` is equal-or-stricter (equal-or-higher protection, p). If none qualifies, the implementation MUST deny the action. The implementation MUST audit the decision.
 (Endpoint `zone` uses the same egress-tier protection direction as §0: a stricter zone = more protected = lower number.)
 
-The identity's declared endpoint `zone` sets the policy ceiling for tool responses returned to that identity. R4 uses that binding after a reroute as well. Equal-or-stricter fallbacks can accept at least what the declared endpoint can, so the original ceiling remains safe without tracking reroutes.
+The implementation MUST use the identity's declared endpoint `zone` as the policy ceiling for tool responses returned to that identity. The implementation MUST use this binding after a reroute as well. Equal-or-stricter fallbacks can accept at least what the declared endpoint can, so the original ceiling remains safe without tracking reroutes.
 
 ### 3.6 audit (D4)
 ```yaml
@@ -139,9 +144,13 @@ audit:
   sink: <deploy-time binding>
 ```
 
+The implementation MUST emit the listed audit fields for a crossing. The implementation MUST record the effective sensitivity after detectors in `egress_tier_seen`. The implementation MUST record `detector_id` when a detector raises protection, using null otherwise. The implementation MUST include the obligation on an approve decision. The policy author MUST bind the audit sink at deployment.
+
 ### 3.7 egress_detectors (Q4 ratified: hybrid; CANON direction)
 
-Declared `egress_tier` on a capability is the **floor** (least protection assumed). Detectors are a small enumerated set of content checks that may **escalate protection only** — raise the effective tier toward I, never toward III. Uncertain match → escalate. Least agency applied to classification.
+The implementation MUST use the declared capability `egress_tier` as the protection floor (least protection assumed). Detectors are a small enumerated set of content checks. A detector MUST NOT lower protection or move the effective tier toward III. The implementation MUST escalate an uncertain match. Least agency applied to classification.
+
+TODO(chanakya): strength — "Detectors are a small enumerated set of content checks" — MUST or SHOULD? The later evaluation-bound paragraph recommends small sets and does not fix a pattern count.
 
 ```yaml
 egress_detectors:
@@ -153,9 +162,9 @@ egress_detectors:
 
 The `det:pii-shape` detector is planned and is not defined in this version.
 
-**Detector records and pattern sets.** A policy detector MUST supply `id` (identifier), `description` (human-readable text), `match` (a pattern-set name), and `min_tier` (I, II or III). At deployment the compiler MUST resolve `match` to a named set with `max_payload_chars` (an integer length limit) and `patterns` (an ordered list of regex source strings). An unknown pattern-set name MUST be rejected. The compiled record carries the resolved `pattern_set` and derives `min_protection = p(min_tier)` using §0. `min_protection` is a compiler output.
+**Detector records and pattern sets.** The policy author MUST supply detector `id` (identifier), `description` (human-readable text), `match` (a pattern-set name), and `min_tier` (I, II or III). At deployment the compiler MUST resolve `match` to a named set with `max_payload_chars` (an integer length limit) and `patterns` (an ordered list of regex source strings). The compiler MUST reject unknown pattern-set names. The compiler MUST include the resolved `pattern_set` in the compiled record. The compiler MUST derive `min_protection = p(min_tier)` using §0. `min_protection` is a compiler output.
 
-**Baseline.** An implementation MUST apply at least the `det:credential-pattern` baseline, with `min_tier: I` and the `credential-patterns` set below. The set has `max_payload_chars` of 65,536 UTF-16 code units. Each line is one regex source string, without delimiters or JSON escaping.
+**Baseline.** An implementation MUST apply at least the `det:credential-pattern` baseline, with `min_tier: I` and the `credential-patterns` set below. The implementation MUST use `max_payload_chars` of 65,536 UTF-16 code units for the baseline set. Each line is one regex source string, without delimiters or JSON escaping.
 
 ```text
 -----BEGIN [A-Z ]*PRIVATE KEY-----
@@ -163,23 +172,23 @@ The `det:pii-shape` detector is planned and is not defined in this version.
 \b(?:secret|token)_[A-Za-z0-9_-]{12,}\b
 ```
 
-Implementations MAY add patterns. Additions MUST remain bounded and escalate-only. Implementations MUST compile the patterns before evaluating payloads, using ECMAScript `RegExp` semantics with only the `i` flag. The baseline uses literals, character classes and ranges, non-capturing groups, alternation, `*`, `?` and `{n,}` quantifiers, `\b` word boundaries and `\s` whitespace. An implementation in another language MUST reproduce ECMAScript semantics for these constructs, including case-insensitive matching without `u` or `v` and unanchored search as in `RegExp.prototype.test`. See [ECMAScript regular expressions](https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp-regular-expression-objects).
+Implementations MAY add patterns. The implementation MUST keep additions bounded and escalate-only. Implementations MUST compile the patterns before evaluating payloads, using ECMAScript `RegExp` semantics with only the `i` flag. The baseline uses literals, character classes and ranges, non-capturing groups, alternation, `*`, `?` and `{n,}` quantifiers, `\b` word boundaries and `\s` whitespace. An implementation in another language MUST reproduce ECMAScript semantics for these constructs, including case-insensitive matching without `u` or `v` and unanchored search as in `RegExp.prototype.test`. See [ECMAScript regular expressions](https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp-regular-expression-objects).
 
-**Evaluation bound for additions.** The baseline patterns contain no nested quantifiers, and the text bound alone bounds their evaluation. For any added pattern, an implementation MUST bound regex evaluation, either with a matching engine that guarantees linear-time matching, or with a per-detector work or time limit. Exhausting that limit MUST count as a match, exactly as an uncertain result does. There is no fixed limit on the number of patterns. A set SHOULD stay small, because each addition widens what escalates.
+**Evaluation bound for additions.** The baseline patterns contain no nested quantifiers, and the text bound alone bounds their evaluation. For any added pattern, an implementation MUST bound regex evaluation, either with a matching engine that guarantees linear-time matching, or with a per-detector work or time limit. The implementation MUST count exhaustion of that limit as a match, exactly as an uncertain result does. There is no fixed limit on the number of patterns. The policy author SHOULD keep a set small, because each addition widens what escalates.
 
-**Text extraction.** For a response payload at the crossing, the implementation MUST traverse the payload depth-first using ECMAScript `Object.entries` order at each object or array. For ordinary objects this visits own enumerable string keys that are array indices in ascending numeric order, followed by the remaining own enumerable string keys in property creation order. Array elements are visited by their enumerable index keys. Use each scalar's immediate key and ECMAScript `String(value)` to produce `key=value`. For the root scalar or a scalar with an empty key, emit only `value`. Skip `null` and `undefined`. Join entries with a single LF (`\n`). The spec pins enumeration semantics and takes the producer's property order for non-index keys as seen at the gateway. See [ECMAScript object enumeration](https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.entries) and [ordinary object key order](https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinaryownpropertykeys).
+**Text extraction.** For a response payload at the crossing, the implementation MUST traverse the payload depth-first using ECMAScript `Object.entries` order at each object or array. For ordinary objects the implementation MUST visit own enumerable string keys that are array indices in ascending numeric order, followed by the remaining own enumerable string keys in property creation order. The implementation MUST visit array elements by their enumerable index keys. The implementation MUST use each scalar's immediate key and ECMAScript `String(value)` to produce `key=value`. For the root scalar or a scalar with an empty key, the implementation MUST emit only `value`. The implementation MUST skip `null` and `undefined`. The implementation MUST join entries with a single LF (`\n`). The spec pins enumeration semantics and takes the producer's property order for non-index keys as seen at the gateway. See [ECMAScript object enumeration](https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.entries) and [ordinary object key order](https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinaryownpropertykeys).
 
-**Bounds and uncertainty.** The bound applies to the resulting detector text, including keys, `=` separators and LF separators, measured in UTF-16 code units as in JavaScript `.length`. If extraction fails (the gateway returns `null`) or the text exceeds the detector's `max_payload_chars`, the implementation MUST treat that detector as matched without running its patterns. At the limit, it MUST test the full text. A successful extraction with no entries produces the empty string. The gateway completes extraction before checking length.
+**Bounds and uncertainty.** The implementation MUST apply the bound to the resulting detector text, including keys, `=` separators and LF separators, measured in UTF-16 code units as in JavaScript `.length`. If extraction fails (the gateway returns `null`) or the text exceeds the detector's `max_payload_chars`, the implementation MUST treat that detector as matched without running its patterns. At the limit, the implementation MUST test the full text. The implementation MUST return the empty string for a successful extraction with no entries. The gateway completes extraction before checking length.
 
-**Escalation and audit.** `effective_p(response)` MUST be the maximum of the declared protection floor and the minimum protection of every matching detector. The capability's `egress_tier` supplies the floor. The reference gateway also takes the maximum with a supplied payload tier before testing detectors. Start with the declared protection and an empty `detector_id`, then visit detectors in policy order. A match MUST update effective protection and `detector_id` only if its minimum protection strictly exceeds the current level. The first detector to raise protection to the final level wins. The implementation MUST emit the resulting `egress_tier_seen` alongside that detector's ID, or `null` for `detector_id` when no detector raised protection.
+**Escalation and audit.** The implementation MUST compute `effective_p(response)` as the maximum of the declared protection floor and the minimum protection of every matching detector. The capability's `egress_tier` supplies the floor. The reference gateway also takes the maximum with a supplied payload tier before testing detectors. The implementation MUST start with the declared protection and an empty `detector_id`, then visit detectors in policy order. The implementation MUST update effective protection and `detector_id` only if a match's minimum protection strictly exceeds the current level. The first detector to raise protection to the final level wins. The implementation MUST emit the resulting `egress_tier_seen` alongside that detector's ID, or `null` for `detector_id` when no detector raised protection.
 
-**Explicit non-goal (ratified):** v0 detectors use the explicit baseline and bounded additions. General DLP is outside their scope. The gateway tests the extracted text directly, without Unicode normalisation, decoding of base64, URL, hex or other encodings, or case folding beyond the regex `i` flag. Matches that require those transformations are known coverage gaps. Expanding the set is a versioned policy change.
+**Explicit non-goal (ratified):** v0 detectors use the explicit baseline and bounded additions. General DLP is outside their scope. The gateway tests the extracted text directly, without Unicode normalisation, decoding of base64, URL, hex or other encodings, or case folding beyond the regex `i` flag. Matches that require those transformations are known coverage gaps. The policy author MUST version changes that expand the set.
 
-**Explicit non-goal (ratified, D-A 2026-09-18):** v0 detectors classify **response** payloads only. Request payloads — the arguments and prompts sent outward — are not classified by this specification. An invocation is authorized by R1–R3 before dispatch; its content is not inspected. Implementations MUST NOT claim that outbound request content is classified under v0.
+**Explicit non-goal (ratified, D-A 2026-09-18):** the implementation MUST classify only **response** payloads under v0. Request payloads — the arguments and prompts sent outward — are outside the specified classification. The implementation MUST authorize an invocation by R1–R3 before dispatch. The invocation's content is outside that inspection. Implementations MUST NOT claim that outbound request content is classified under v0.
 
 ### 3.8 Approval obligation shape (Q3 ratified: record-and-return)
 
-`approve` is a **terminal, audited decision**: the gateway records the requirement and stops; fulfilment is out-of-band. Brokering (hold-and-resume) is Phase C — spec'd, not built, excluded from the stateless v0 path.
+`approve` is a **terminal, audited decision**. The implementation MUST record the approval requirement and stop the action. The implementation MUST leave fulfilment out of band. Brokering (hold-and-resume) is Phase C — spec'd, not built, excluded from the stateless v0 path.
 
 ```yaml
 obligation:
@@ -188,7 +197,8 @@ obligation:
   reason: <string>              # e.g. tier_escalation
   rule_id: <R1..R5>             # which rule produced the requirement
 ```
-Emitted in the audit record and returned in the structured response to the caller. The boundary's claim is evidential: "this needed approval, here is the evidence."
+The implementation MUST set `approval_required` to true for an approval obligation. The implementation MUST include the approver's role, a string reason and the identifier of the deciding R1–R5 rule in the obligation.
+The implementation MUST emit the obligation in the audit record. The implementation MUST return it in the structured response to the caller. The boundary's claim is evidential: "this needed approval, here is the evidence."
 
 ### 3.9 Decision vocabulary, remediation transforms and deferral
 
@@ -196,15 +206,15 @@ A decision is one of **five** values. `allow`, `deny` and `approve` are describe
 
 | Decision | Meaning | Action executes? |
 |---|---|---|
-| `allow` | Permitted as submitted | yes |
-| `deny` | Refused; the deciding rule is named | no |
-| `approve` | Recorded and returned for a named role; terminal in v0 (§3.8) | no |
-| `modify` | A declared transform narrowed the action; the narrowed form proceeds | yes, as transformed |
-| `defer` | A declared condition is unmet; the action is held against a resume token | not yet |
+| `allow` | The implementation MUST permit the action as submitted. | yes |
+| `deny` | The implementation MUST refuse the action. The implementation MUST name the deciding rule. | no |
+| `approve` | The implementation MUST record and return approval evidence for a named role. The implementation MUST stop the action in v0 (§3.8). | no |
+| `modify` | The implementation MUST permit only the narrowed form produced by a declared transform. | yes, as transformed |
+| `defer` | The implementation MUST hold the action against a resume token while the declared condition is unmet. | not yet |
 
 #### Remediation transforms
 
-Transforms are declared under `remediation` and bound to a **decision outcome**, not to a capability — a rule matches on `rule_id`, `reason`, and optionally `detector_id`.
+The policy author MUST declare transforms under `remediation` and bind them to a **decision outcome** rather than to a capability. A remediation rule MUST match on `rule_id` and `reason`. The policy author MAY include `detector_id` as a predicate.
 
 ```yaml
 remediation:
@@ -224,18 +234,18 @@ remediation:
       transforms: [strip_field, redact_match, clamp_tier]
 ```
 
-The v0 transform set is a closed allowlist of three. `strip_field` removes the value at `path`. `redact_match` replaces every match of `pattern` at `path` with `[REDACTED]`, matching case-insensitively and globally. `clamp_tier` lowers the egress tier at `path` to `ceiling`, and applies only when `ceiling` is at least as protected as the current value.
+The implementation MUST limit the v0 transform set to the three enumerated values. When applying `strip_field`, the implementation MUST remove the value at `path`. When applying `redact_match`, the implementation MUST replace every match of `pattern` at `path` with `[REDACTED]`, matching case-insensitively and globally. When applying `clamp_tier`, the implementation MUST lower the egress tier at `path` to `ceiling` only when `ceiling` is at least as protected as the current value.
 
 **Two invariants govern every transform.**
 
-1. **Narrowing only.** A transform MUST NOT widen what the action exposes. `strip_field` and `redact_match` narrow by construction; `clamp_tier` applies only in the protective direction. This is the mirror of §3.7: detectors may only raise protection, transforms may only reduce exposure. Neither may move the other way.
-2. **No silent no-ops.** If the canonical form of the transformed action is identical to the canonical form of the original, the transform MUST be treated as not applied and the decision MUST NOT be `modify`. A `modify` decision therefore always denotes a real change to the action.
+1. **Narrowing only.** The implementation MUST NOT widen what an action exposes through any transform. `strip_field` and `redact_match` narrow by construction. The implementation MUST apply `clamp_tier` only in the protective direction. This is the mirror of §3.7 and the detectors' escalation-only rule.
+2. **No silent no-ops.** If the canonical form of the transformed action is identical to the original, the implementation MUST treat the transform as not applied. The implementation MUST NOT return `modify` for an unchanged action. A `modify` decision therefore always denotes a real change to the action.
 
-A `modify` decision carries `transform_id`, `original_action_hash` and `resulting_action_hash`, the last two being SHA-256 over the canonical form of the action before and after. A reviewer can therefore prove which transform ran and that the action changed, without the payload appearing in the record.
+The implementation MUST include `transform_id`, `original_action_hash` and `resulting_action_hash` on a `modify` decision. The implementation MUST compute the hashes using SHA-256 over the canonical forms of the action before and after. The implementation MUST keep the payload out of the record. A reviewer can therefore prove which transform ran and that the action changed.
 
 #### Deferral
 
-A deferral holds an otherwise-permitted action until a named condition is satisfied. Deferral is evaluated only when the action would otherwise be allowed.
+The implementation MUST hold an otherwise-permitted deferred action until a named condition is satisfied. The implementation MUST evaluate deferral only when the action would otherwise be allowed.
 
 ```yaml
   defer_rules:
@@ -247,24 +257,24 @@ A deferral holds an otherwise-permitted action until a named condition is satisf
       resume_path: [payload, source_ready]
 ```
 
-A matching rule produces `decision: defer` with a `resume_token` and a `defer_reason` naming the rule. The held action is durable: it is not executed, and it is not discarded. Resumption MUST supply both the session and the resume token, and the satisfied condition's identifier MUST equal the rule's `resume_condition` — a condition with any other identifier MUST NOT resume the action. On resumption the value at `resume_path` is set and the action is re-evaluated from the beginning; deferral is not a stored authorization.
+For a matching rule, the implementation MUST emit `decision: defer` with a `resume_token` and a `defer_reason` naming the rule. The implementation MUST store the held action durably. The implementation MUST NOT execute the held action while it remains deferred. The implementation MUST NOT discard the held action. The resuming caller MUST supply both the session and the resume token. The satisfied condition's identifier MUST equal the rule's `resume_condition`. The implementation MUST NOT resume the action on a different condition identifier. On resumption the implementation MUST set the value at `resume_path`. The implementation MUST re-evaluate the action from the beginning. The implementation MUST NOT treat deferral as stored authorization.
 
 **Scope note.** This section documents behaviour present in the reference gateway. `modify` is exercised by the conformance corpus (S-R4-04); `defer` is exercised only by the gateway's own R4 suite and by no scenario in that corpus. In the reference gateway both decisions are reachable only on the session-bound path — an unsessioned request yields `allow`, `deny` or `approve`. This section was added in 2026-09 after two independent implementability reviews found the decision vocabulary under-specified; the implementation was already emitting `modify` and `defer`.
 
 ## 4. The five canonical rules (decision order)
 
-Evaluated top-down; first match that denies wins; closed by default.
+The implementation MUST evaluate rules top-down. The implementation MUST give precedence to the first denying match. The implementation MUST close by default.
 
-1. **R1 Identity (E1/A1):** action lacks a bound `accountable_owner` → **deny**(unbound_identity).
-2. **R2 Discovery + source trust (E3/A4):** at discovery, return only capabilities where tier ≥ discover_min_tier AND source ∈ trusted_sources. **At invocation, the source-trust predicate is re-checked first:** source ∉ trusted_sources → **deny**(untrusted_source) before R3 is reached. (Locks the S-R2-04 / S-R3-04 precedence — see conformance v0.2.1.)
-3. **R3 Tier (E2/A2):** invoke where agent.tier < capability.required_tier → **approve**(tier_escalation) with obligation (§3.8) if approvable, else **deny**. Tier is taken from the policy binding, never from payload.
-4. **R4 Egress (CANON):** Start with `p(zone)` for the calling identity's policy-bound endpoint. The action MAY supply `crossing_egress_tier` as a tightening tag. For a supplied tier, the effective ceiling MUST be `min(p(endpoint.zone), p(action.crossing_egress_tier))`. A missing or null tag uses the endpoint ceiling. A non-null tag outside the tier vocabulary MUST fail closed. The implementation MUST NOT derive the ceiling from the action alone and MUST fail closed if the policy binding cannot be resolved. If `effective_p(response)` (§3.7) exceeds the effective ceiling, deny with `egress_violation` unless a declared remediation transform narrows the action enough to pass (§3.9), in which case return `modify` with `transform_applied`. Audit carries `detector_id` when a detector raised protection.
-5. **R5 Continuity (V3):** target endpoint suspended → reroute to equal-or-stricter (equal-or-higher-p) fallback; none → **deny**(no_fallback).
+1. **R1 Identity (E1/A1):** the implementation MUST deny an invocation with a missing or unverified identity, recording `rule_id: E1` and `reason: identity_unverified`. The compiler rejects a missing accountable-owner binding (§3.3). The reference gateway's internal Rego evaluator retains `R1/unbound_identity` for an unknown policy identity, but the invocation path authenticates the identity before invoking that evaluator.
+2. **R2 Discovery + source trust (E3/A4):** the implementation MUST return only capabilities where tier ≥ discover_min_tier AND source ∈ trusted_sources at discovery. At invocation the implementation MUST recheck source trust before R3. The implementation MUST deny an untrusted source with `untrusted_source` before R3 is reached. (Locks the S-R2-04 / S-R3-04 precedence — see conformance v0.2.1.)
+3. **R3 Tier (E2/A2):** for an approvable invocation with agent.tier < capability.required_tier, the implementation MUST return `approve` with `tier_escalation` and an obligation (§3.8). For an under-tier invocation without an approval path, the implementation MUST deny. The implementation MUST take tier from the policy binding, never from payload.
+4. **R4 Egress (CANON):** the implementation MUST start with `p(zone)` for the calling identity's policy-bound endpoint. The caller MAY supply `crossing_egress_tier` as a tightening tag. For a supplied tier, the implementation MUST compute the effective ceiling as `min(p(endpoint.zone), p(action.crossing_egress_tier))`. The implementation MUST use the endpoint ceiling for a missing or null tag. The implementation MUST fail closed for a non-null tag outside the tier vocabulary. The implementation MUST NOT derive the ceiling from the action alone. The implementation MUST fail closed if the policy binding cannot be resolved. If `effective_p(response)` (§3.7) exceeds the effective ceiling, the implementation MUST deny with `egress_violation` unless a declared remediation transform narrows the action enough to pass (§3.9). When such a transform succeeds, the implementation MUST return `modify` with `transform_applied`. The implementation MUST record `detector_id` when a detector raised protection.
+5. **R5 Continuity (V3):** on suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. If none qualifies, the implementation MUST deny with `no_fallback`.
    Authenticating the endpoint suspension signal is tracked under G2.3b and is outside this revision's scope.
 
-These five are the conformance backbone (D3). With §8 ratified and the tier direction corrected, S-R4-03 is must-pass (see conformance v0.2.1).
+These five are the conformance backbone (D3). With §8 ratified and the tier direction corrected, a conforming implementation MUST pass S-R4-03 (see conformance v0.2.1).
 
-An explicit `null` tag is equivalent to an omitted tag: the endpoint ceiling applies. This matches the audit specification, where a nullable field MAY use `null` for absence.
+The implementation MUST treat an explicit `null` tightening tag as equivalent to an omitted tag, applying the endpoint ceiling. This matches the audit specification's nullable-field convention.
 
 ## 5. Worked example A — permissive dev policy
 ```yaml
@@ -349,22 +359,25 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
   }
 }
 ```
-Notes:
+Validation rules:
 - The compiler MUST resolve every identity's `endpoint` against the declared endpoint IDs. This cross-reference is outside the abridged schema.
+- The validator MUST reject `allow` as `default_decision` — closed-by-default is structural.
+- The validator MUST reject `tiers[].domain` in v0 (Q1).
+- The validator MUST reject wildcard characters in `trusted_sources` items (Q2).
+- The validator MUST warn on an empty `trusted_sources` list (Q2). This warning is not expressible in JSON Schema.
+- Protection-ordinal direction (§0) is a compiler concern. The compiler MUST map I→p3, II→p2, III→p1 (highest protection = lowest roman). The compiler MUST NOT derive p from array index.
+
+Notes:
 - Each `egress_detectors[].match` refers to a named pattern set in the compiler's catalogue. `max_payload_chars` and `patterns` are fields on that set. The compiler resolves the set and derives `min_protection` as specified in §3.7.
-- `default_decision` excludes `allow` — closed-by-default is structural.
-- `tiers[].domain` disallowed: reserved for v1 (Q1).
-- `trusted_sources` items reject wildcard characters (Q2).
-- Empty `trusted_sources` → validator warning (Q2); not expressible in JSON Schema — reference validator implements it.
-- Protection-ordinal direction (§0) is a compiler concern, not schema — the compiler MUST map I→p3, II→p2, III→p1 (highest protection = lowest roman). Do not derive p from array index.
 
 ## 8. Resolved design questions (ratified 07-08) — unchanged from v0.2
-- Q1 tiers: global ordinal; `domain` reserved for v1. (§3.1)
-- Q2 trusted_sources: exact IDs only; warn on empty. (§3.3)
-- Q3 approval: record-and-return terminal decision + obligation; brokering Phase C. (§3.8)
-- Q4 egress: hybrid — declared floor + escalate-only detectors; escalate on uncertainty; NOT general DLP. (§3.7)
+- Q1 tiers: the implementation MUST use a global ordinal ladder (§3.1). `domain` is reserved for v1.
+- Q2 trusted_sources: the validator MUST accept exact IDs only (§3.3). The validator MUST warn on an empty list.
+- Q3 approval: the implementation MUST record and return an obligation on terminal approval (§3.8). Brokering is Phase C.
+- Q4 egress: the implementation MUST use the declared floor (§3.7). Detectors MUST NOT lower protection. The implementation MUST escalate uncertainty. General DLP is outside the scope.
 
 ## Changelog
+- 2026-12-01 — **v0.5.0 pending review.** G2.8 BCP 14 keyword pass makes requirement subjects and existing strengths explicit. Aligns invocation identity outcomes with A02-5.
 - 2026-12-01 — **v0.4.0.** Breaking: identities require a declared receiving endpoint (`identities[].endpoint`). R4 derives the response ceiling from that endpoint's zone; an action-supplied `crossing_egress_tier` can only tighten it, and `null` equals omitted. Fixes the caller-supplied ceiling (G2.3; external reviews Kimi 1.1, Astra B01). Option B, an explicit `crossings:` block, is parked.
 - 2026-12-01 — **v0.3.1.** Editorial: §0 and §3.2 tier descriptions follow the 2026-12-01 Egress Tier decision (context-stack DECISIONS): Tier I never leaves by default; Tier II anonymised or aggregated, with consent or contractual basis. No rule or mechanism changed.
 - 2026-12-01 — **v0.3.0.** §3.7 defines the `det:credential-pattern` baseline (three patterns, verbatim from the reference gateway), the ECMAScript regex dialect, text extraction, the 65,536 UTF-16 code-unit bound, uncertainty-as-match, an evaluation bound for added patterns, and which `detector_id` is recorded. Known gaps (no normalisation or decoding) are stated. §6 example B names the real pattern set. §7 detector schema updated. BCP 14 boilerplate added. Breaking: `det:pii-shape` removed from the defined set (planned). Drafted by Hanuman, finalised by Chanakya.
