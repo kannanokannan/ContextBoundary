@@ -1,9 +1,9 @@
 # Boundary Audit Spec (D4)
 
 **The evidential half of the thesis: reconstruct what happened from logs + policy alone.**
-Version 0.2.2 (2026-12-02) · Status: **RATIFIED** (DA-1/2 2026-07-10; DA-3 amended 2026-12-01) · Author: Kannan
-Normative. Belongs in the ContextBoundary framework repo (not the gateway). Pairs with boundary-policy-spec.md v0.5.0 and boundary-conformance-scenarios.md v0.3.1.
-Supersedes v0.2.1. This draft expresses existing legacy requirements with explicit BCP 14 keywords.
+Version 0.3.0 (2026-12-02) · Status: **Pending review (G3)** (DA-1/2 2026-07-10; DA-3 amended 2026-12-01) · Author: Kannan
+Normative. Belongs in the ContextBoundary framework repo (not the gateway). Pairs with boundary-policy-spec.md v0.6.0 and boundary-conformance-scenarios.md v0.4.0.
+Supersedes v0.2.2. G3 aligns the receipt verifier, replay outcomes, resumption failure evidence and minimum-corpus assertions with the ratified A-04 rulings.
 
 ---
 
@@ -42,7 +42,7 @@ hash_alg:    <recorded per event; default sha-256; pluggable — DA-1>
 
 # --- decision band (policy-spec fields) ---
 agent_id, accountable_owner, tier_in_force, action,
-decision (allow|deny|approve|modify|defer — policy-spec §3.9), rule_id, reason,
+decision (allow|deny|step_up|modify|defer — policy-spec §3.9), rule_id, reason,
 egress_tier_seen (I|II|III|null), detector_id (|null), obligation (|null)
 
 # --- remediation + deferral band (policy-spec §3.9) ---
@@ -61,9 +61,11 @@ timestamp:   <RFC3339; descriptive, not the ordering key — seq is>
 
 A resumption is an ordinary decision event whose `action.type` is `deferred.resume`. **Exception:** that event MUST carry `resume_token` and the resumed action's `resulting_action_hash` regardless of its decision. The ordinary presence rules for the other fields still apply.
 
-If the deferred record cannot be retrieved, the resumption MUST be denied with reason `deferred_record_unavailable`. That event MUST carry `resume_token` and MUST omit `resulting_action_hash`, because no action exists to hash.
+If the deferred record is missing or belongs to another identity, the implementation MUST deny the resumption with reason `deferred_record_unavailable`. The event MUST carry `resume_token` and MUST omit `resulting_action_hash`, without revealing whether another identity owns a record.
 
-**Admissible `rule_id` values.** A decision event's `rule_id` MUST be one of the rules in force (R1–R5) or `E1`. An implementation MUST record `rule_id: "E1"` for a pre-rule identity failure (`identity_unverified`, `replay_detected`), as policy-spec v0.5.0 §4 R1 now specifies. A verifier MUST accept `E1`. (This was recorded on 2026-09-20 as an unsanctioned divergence. Ruling A02-5 adopted it.)
+If the caller's own deferred record exists but the condition is unmet, the implementation MUST deny with R4 and reason `resume_condition_unmet`. The event MUST carry `resume_token` and the held action's `resulting_action_hash` (SHA-256 over its canonical form).
+
+**Admissible `rule_id` values.** A decision event's `rule_id` MUST be one of the rules in force (R1–R5) or `E1`. An implementation MUST record `rule_id: "E1"` for a pre-rule identity failure (`identity_unverified`, `replay_detected`), as policy-spec v0.6.0 §4 R1 now specifies. A verifier MUST accept `E1`. (This was recorded on 2026-09-20 as an unsanctioned divergence. Ruling A02-5 adopted it.)
 
 ## 3. Spans and event types
 
@@ -117,7 +119,10 @@ Given a session's events (+ the public key identified by `gateway_key_id` for th
 1. **Order + gaps.** A live chain MUST have gapless seq 0..N, exactly one `session.start` at seq 0, and exactly one terminal seal. A verifier MUST accept a valid `session.delete` tombstone as evidence of lawful expiry in place of the deleted chain. Each checkpoint MUST verify the prefix before it, and the verifier MUST accept valid checkpoints before the terminal seal. For a missing seq the verifier MUST report `gap_detected`. With no terminal seal and no valid tombstone the verifier MUST report `unsealed_session`.
 2. **Recompute hashes.** Each `event_hash` recomputed using the §4 preimage MUST match. On a mismatch the verifier MUST report `event_altered`.
 3. **Continuity.** The verifier MUST check each `prev_hash` against the prior `event_hash`. The verifier MUST check genesis against this session_id + policy_hash. On failure the verifier MUST report `chain_broken` or `policy_substituted`.
-4. **Seal.** For each seal, `event_count` and `sealed_final_hash` MUST match the number of preceding events and the last preceding event's hash. The verifier MUST verify `seal_sig` under the recorded `seal_alg` using the §4.5 preimage. `retention.expires_at` MUST be present. On a failed seal check the verifier MUST report `seal_invalid`.
+4. **Seal.** For each seal, `event_count` and `sealed_final_hash` MUST match the number of preceding events and the last preceding event's hash. The verifier MUST verify `seal_sig` under the recorded `seal_alg` using the §4.5 preimage. `retention.expires_at` MUST be present. On a failed seal check the verifier MUST report `seal_sig_invalid`.
+5. **Decision event signatures (A04-8).** An E1 pre-rule identity failure event MUST carry no agent signature. The verifier MUST accept such an otherwise valid event on the authenticated gateway seal alone. The verifier MUST NOT report the event as agent-authenticated. Any other decision event without a valid agent signature MUST remain invalid.
+
+TODO(chanakya): A04-8 defines the authentication distinction but does not name a verifier result field for it. Ratify the reporting shape before implementing the RC assertion; the draft introduces no wire field.
 On any failure the verifier MUST reject the log as reconstruction evidence. The verifier MUST name the failure reason. All checks passing establishes intact completion (or lawful expiry, if a tombstone).
 
 A single log can prove integrity of its own evidence, not completeness of the session set. A verifier cannot infer that a wholly absent session existed from that session's log alone. An optional session-index profile could close this gap by recording session identifiers and their `session.start` hashes in an index anchored outside operator control. That profile is outside this specification.
@@ -132,18 +137,18 @@ Replay evaluates each rule over three sources: the event's decision band (§2), 
 | R2 | `agent_id` and the capability in `action` (decision band); that agent's `trusted_sources` and the capability's source (policy) | yes |
 | R3 | `tier_in_force` and the capability in `action` (decision band); the capability's `required_tier` (policy) | yes |
 | R4 | `agent_id` and capability in `action` (decision band); the identity's bound endpoint `zone` and the capability floor (policy); `payload_egress_tier` and `detector_firings` (`replay_inputs`). `crossing_egress_tier` is an optional tightening tag in `replay_inputs`. | yes |
-| R5 | `replay_inputs`: `endpoint_suspended` (boolean) and `fallback_endpoint` (identifier or `null`) | **no** |
+| R5 | `replay_inputs`: `endpoint_suspended` (boolean) and `fallback_endpoint` (identifier or `null`) | **no; not replayable in 1.0 (A04-9)** |
 
-`E1` events (pre-rule identity verification) are not replayable from the log: the check is cryptographic, and its evidence is the agent signature (AARM R6), not policy replay.
+`E1` pre-rule identity failures are not policy-replayable. Verify them under the gateway-seal rule in §5; they do not establish agent authentication.
 
-A verifier MUST report `replay_insufficient`, distinct from `log_policy_divergence`, for any decision event whose required inputs are absent. Bookkeeping events (`session.start`, `session.seal`, and the recorded `envelope.amend` divergence) carry an empty `replay_inputs` object and are not replayed.
+The verifier MUST report `policy_substituted` when the supplied policy artifact hash differs from the recorded policy hash. For the same artifact it MUST report `log_policy_divergence` when a recorded decision or rule does not replay. The verifier MUST report `replay_insufficient` when required decision inputs are absent or the event depends on state the chain does not record, including R5 in 1.0. Bookkeeping events (`session.start`, `session.seal`, and the recorded `envelope.amend` divergence) carry an empty `replay_inputs` object and are not replayed.
 
-For R4 under policy spec v0.4.0, the verifier MUST resolve `agent_id` to the identity's declared endpoint using the policy artifact identified by `policy_hash`. It MUST use that endpoint's zone as the ceiling and apply the optional tightening tag as defined by R4. An absent or null tightening tag leaves the policy ceiling in force.
+For R4 under policy spec v0.6.0, the verifier MUST resolve `agent_id` to the identity's declared endpoint using the policy artifact identified by `policy_hash`. It MUST use that endpoint's zone as the ceiling and apply the optional tightening tag as defined by R4. An absent or null tightening tag leaves the policy ceiling in force.
 
-> **Reference implementation divergence**: verified 2026-12-01 against the gateway source. `contextboundary-gw` records the three R4 keys on every decision event, and does not record `endpoint_suspended` or `fallback_endpoint`. R5 events from the current gateway therefore replay as `replay_insufficient`. **This note records the divergence; it does not sanction it.**
+R5 replay is outside the 1.0 minimum: the current evidence does not record the suspension and fallback state, so the verifier MUST report `replay_insufficient` (A04-9).
 
 The verifier MUST use an intact log and the policy whose hash == events' `policy_hash` before replay:
-1. For each decision span, the verifier MUST re-evaluate the named `rule_id` against the inputs above. The verifier MUST compare recomputed `decision` + `rule_id` to the recorded values. On mismatch the verifier MUST report `log_policy_divergence`. The verifier MUST NOT re-run detectors on raw data (none present). The verifier MUST consume recorded `detector_firings`.
+1. For each replayable decision span, the verifier MUST re-evaluate the named `rule_id` against the inputs above. The verifier MUST compare recomputed `decision` + `rule_id` to the recorded values. On mismatch the verifier MUST report `log_policy_divergence`. The verifier MUST NOT re-run detectors on raw data (none present). The verifier MUST consume recorded `detector_firings`.
 2. The verifier MUST walk the span tree in seq order. The verifier MUST emit the authority path per span: `<agent> as <owner> at <tier> → <action> → <decision> by <rule_id> (<reason>)`, egress spans showing `egress_tier_seen` + `detector_id`.
 3. The verifier MUST output the reviewer's restated story, provably the one enforced under that exact policy.
 
@@ -155,17 +160,21 @@ A conformant sink MUST preserve per-session ordering, exact values, chain fields
 - **Profile A — JSONL (reference, harness target):** the sink MUST write one envelope per line, append-only, per session. This is the system of record.
 - **Profile B — Workers Analytics Engine:** the sink MUST map bands to blobs/doubles/indexes. Because AE samples/aggregates and can fail to retain every event losslessly, the operator MUST NOT use AE as the sole sink. The operator MUST use JSONL (or an equivalent durable append-only sink) as the system of record, with AE as a queryable mirror.
 
-## 8. Conformance impact (supersedes provisional S-AUD-02)
+## 8. Conformance impact — G3 minimum corpus
 
-- **S-AUD-01** (extended): the implementation MUST emit a full envelope (trace+chain+decision+context bands) for every decision.
-- **S-AUD-02** (redefined): the harness MUST assert events, parentage and replay match for discover→invoke→egress reconstructing (§6) to the correct authority path.
-- **S-AUD-03** (gap): the harness MUST expect `gap_detected` when an event is dropped.
-- **S-AUD-04** (tamper): the harness MUST expect `event_altered` / `seal_invalid` for an unsigned alteration in a sealed log.
-- **S-AUD-05** (policy substitution): the harness MUST expect `policy_substituted` / `log_policy_divergence` when verifying an intact log against a different policy.
-- **S-AUD-06** (expiry ≠ suppression): the harness MUST accept a deleted expired session with a valid tombstone as lawful. The harness MUST expect `gap_detected` for the same session with events gone and no tombstone.
-Adds 4 scenarios (21 → 25).
-
-> **Pending G3.** This section is the 2026-07 projection, kept as history. Ruling A02-2 makes replay equivalence a required scenario **separate** from ordered evidence (S-AUD-02). Which of S-AUD-03 to S-AUD-06 become executable, and how S-AUD-01 covers allow, deny and step_up (ruling A02-7), is decided in G3. The live corpus and its counts are the gateway's generated `CONFORMANCE.md`.
+- **S-AUD-01:** allow, deny and step_up audit assertions, expanded by S-AUD-08–10 (A02-7); use the named receipt checks.
+- **S-AUD-02:** ordered discover→invoke→egress evidence with event order and parentage (A02-2); replay equivalence is separate.
+- **S-AUD-03:** missing/reordered event and chain continuity detection (`gap_detected`, `chain_broken`).
+- **S-AUD-04:** altered event or failed seal detection (`event_altered`, `seal_sig_invalid`).
+- **S-AUD-05:** supplied policy artifact hash differs (`policy_substituted`).
+- **S-AUD-06:** *1.x, declared* — lawful expiry/tombstone versus suppression (A04-4).
+- **S-AUD-07:** independent replay equivalence for replayable decisions against the exact policy artifact.
+- **S-AUD-08:** full allow receipt and its named RC assertions.
+- **S-AUD-09:** full deny receipt, including E1 gateway-seal-only verification and the separate agent-authentication distinction.
+- **S-AUD-10:** full step_up receipt, named approval obligation and no execution.
+- **S-AUD-11:** recorded decision or rule mismatch under the same artifact (`log_policy_divergence`).
+- **S-AUD-12:** missing replay state, including R5 (`replay_insufficient`).
+- **S-AUD-13:** ordered session evidence, causal spans and terminal result with named RC assertions.
 
 ## 9. Decisions — RATIFIED 2026-07-10
 - **DA-1 hash algorithm:** the implementation MUST default to SHA-256. The implementation MUST use pluggable, self-describing algorithms (`hash_alg` recorded per event). The verifier MUST keep old logs verifiable after defaults change. Rationale: framework must be configurable, not hardcoded.
@@ -176,6 +185,7 @@ Adds 4 scenarios (21 → 25).
 Not a SIEM / not real-time alerting. The operator MUST configure retention duration at deploy time (DA-2). Not encryption-at-rest (§1 means no Tier-I content in the log). Detector *correctness* is proven by policy conformance, not here.
 
 ## Changelog
+- 2026-12-02 — v0.3.0 pending review. G3 minimum audit corpus and receipt verification, split resumption failures, canonical step_up, and replay codes under A04-2/4/7/8/9.
 - 2026-12-02 — v0.2.2. G2.8 keyword pass on the remaining requirements, with named subjects. §2.1: `E1` is an admissible `rule_id` (ruling A02-5 adopts the 2026-09-20 divergence). §8 marked pending G3. No other requirement added or removed.
 - 2026-12-01 — v0.2.1. R4 replay derives the ceiling from the recorded identity and its policy-bound endpoint (policy-spec v0.4.0), with an optional tightening tag.
 - 2026-12-01 — v0.2.0 RATIFIED (DA-3 amended). Breaking: the seal algorithm field is `seal_alg`, default `ed25519`; `hmac-sha256` withdrawn. Added: resumption field exception, `seal_kind` checkpoints, the canonical JSON profile and the seal preimage (no longer circular), the explicit privacy allowlist, per-rule replay inputs with `replay_insufficient`, and limits on operator-independent reconstruction and on session-set completeness. Drafted by Hanuman (A-02/A-03 rulings), finalised by Chanakya.

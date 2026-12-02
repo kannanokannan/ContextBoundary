@@ -30,7 +30,7 @@ It is deployment-agnostic. The specification does not decide where the AI runs. 
 
 What a conformance suite can test is not the same question as what this framework requires. Both are normative; only one is automatable. The documents divide three ways.
 
-**Conformance-testable.** `boundary-policy-spec.md`, `boundary-conformance-scenarios.md` and `boundary-audit-spec.md`. An implementation can be tested against these, and the reference gateway is. If you are building an implementation, these are the contract.
+**Conformance-testable.** `boundary-policy-spec.md`, `boundary-conformance-scenarios.md`, `boundary-audit-spec.md` and `CONFORMANCE.md`. An implementation can be tested against these, and the reference gateway is. If you are building an implementation, these are the contract.
 
 **Normative but organizational.** The crossing rules in `tier-classification.md` and the legal-instrument requirements in `FRAMEWORK.md`. These are obligations on the adopting organization — declare the intent, name the receiving endpoint, cover the crossing with an instrument, log it. No conformance suite can check them, and they are required anyway.
 
