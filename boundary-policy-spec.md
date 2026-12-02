@@ -1,9 +1,9 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.5.0 (2026-12-01) · Status: **Pending review (G2.8 keyword pass)** · License: Apache 2.0
+Version: 0.5.0 (2026-12-02) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; R4 ceiling bound to the identity's endpoint (G2.3) 12-01; **BCP 14 keywords throughout (G2.8) 12-02** · License: Apache 2.0
 
-Supersedes v0.4.0. This draft makes the existing requirements explicit using BCP 14 keywords and aligns the identity outcome with ruling A02-5.
+Supersedes v0.4.0. This revision states every existing requirement with a BCP 14 keyword and a named subject, and aligns the R1 identity outcome with the reference gateway (ruling A02-5). No requirement was added or removed.
 
 This is the compilable form of the framework: it expresses agent-authority (A1–A4), enforcement (E1–E3), vendor-continuity (V1–V3), and egress tiers as one declarative document a gateway can evaluate. It defines meaning and shape only — not the engine. Engine (D-03): OPA/Rego; the schema stays engine-neutral and a compiler emits Rego from boundary-policy.yaml.
 
@@ -29,8 +29,7 @@ To remove all direction ambiguity in compilation, the compiler MUST define the *
 
 - Deterministic: the implementation MUST return the same decision for the same policy and request. The implementation MUST NOT use a model in the decision path.
 - Deploy-time compilable: the compiler MUST compile policy to lookup structures at deploy time. The implementation MUST NOT interpret the policy per request (edge CPU-ms limit).
-- Closed by default: the implementation MUST deny anything not permitted (Least Agency, A3).
-  TODO(chanakya): strength — "anything not permitted is denied" — MUST or SHOULD? The existing `default_decision` value `approve` remains in tension with this clause; A02-3 is reserved for its separate compiler change.
+- Closed by default: the implementation MUST NOT allow anything not permitted (Least Agency, A3). An unmatched action is denied, or, when `default_decision` is `approve`, held for approval and not executed (§3.8). Ruling A02-3 will rename that value `step_up` in a later revision.
 - Explainable: the implementation MUST name the deciding rule in every decision (feeds audit, D4).
 - Fail-safe classification: a content detector MAY raise protection toward Tier I. A content detector MUST NOT lower protection. The implementation MUST escalate uncertainty (§3.7).
 
@@ -57,7 +56,7 @@ endpoints:         # upstream model/compute endpoints for continuity (V1-V3)
 audit:             # what each crossing must emit (D4)
 ```
 
-TODO(chanakya): strength — "`default_decision: deny`" in the top-level shape — MUST or SHOULD? The schema requires an explicit value and also admits `approve`; the shape alone does not settle whether `deny` is mandatory as a default.
+The policy author MUST set `default_decision` to `deny` or `approve`. It MUST NOT be `allow`.
 
 ## 3. Blocks
 
@@ -148,9 +147,7 @@ The implementation MUST emit the listed audit fields for a crossing. The impleme
 
 ### 3.7 egress_detectors (Q4 ratified: hybrid; CANON direction)
 
-The implementation MUST use the declared capability `egress_tier` as the protection floor (least protection assumed). Detectors are a small enumerated set of content checks. A detector MUST NOT lower protection or move the effective tier toward III. The implementation MUST escalate an uncertain match. Least agency applied to classification.
-
-TODO(chanakya): strength — "Detectors are a small enumerated set of content checks" — MUST or SHOULD? The later evaluation-bound paragraph recommends small sets and does not fix a pattern count.
+The implementation MUST use the declared capability `egress_tier` as the protection floor (least protection assumed). Detectors are an enumerated set of content checks, and the set SHOULD stay small (see the evaluation bound below). A detector MUST NOT lower protection or move the effective tier toward III. The implementation MUST escalate an uncertain match. Least agency applied to classification.
 
 ```yaml
 egress_detectors:
@@ -377,7 +374,7 @@ Notes:
 - Q4 egress: the implementation MUST use the declared floor (§3.7). Detectors MUST NOT lower protection. The implementation MUST escalate uncertainty. General DLP is outside the scope.
 
 ## Changelog
-- 2026-12-01 — **v0.5.0 pending review.** G2.8 BCP 14 keyword pass makes requirement subjects and existing strengths explicit. Aligns invocation identity outcomes with A02-5.
+- 2026-12-02 — **v0.5.0.** G2.8 BCP 14 keyword pass: every requirement carries one keyword and a named subject (implementation, compiler, validator, policy author, caller); examples, notes and the changelog are declared informative. No requirement added or removed; no intended strength change. Three strength questions resolved: closed by default is MUST NOT allow; `default_decision` MUST be `deny` or `approve`; the detector set SHOULD stay small. R1 identity outcome aligned with the gateway (A02-5: `E1`/`identity_unverified`). Drafted by Hanuman, finalised by Chanakya.
 - 2026-12-01 — **v0.4.0.** Breaking: identities require a declared receiving endpoint (`identities[].endpoint`). R4 derives the response ceiling from that endpoint's zone; an action-supplied `crossing_egress_tier` can only tighten it, and `null` equals omitted. Fixes the caller-supplied ceiling (G2.3; external reviews Kimi 1.1, Astra B01). Option B, an explicit `crossings:` block, is parked.
 - 2026-12-01 — **v0.3.1.** Editorial: §0 and §3.2 tier descriptions follow the 2026-12-01 Egress Tier decision (context-stack DECISIONS): Tier I never leaves by default; Tier II anonymised or aggregated, with consent or contractual basis. No rule or mechanism changed.
 - 2026-12-01 — **v0.3.0.** §3.7 defines the `det:credential-pattern` baseline (three patterns, verbatim from the reference gateway), the ECMAScript regex dialect, text extraction, the 65,536 UTF-16 code-unit bound, uncertainty-as-match, an evaluation bound for added patterns, and which `detector_id` is recorded. Known gaps (no normalisation or decoding) are stated. §6 example B names the real pattern set. §7 detector schema updated. BCP 14 boilerplate added. Breaking: `det:pii-shape` removed from the defined set (planned). Drafted by Hanuman, finalised by Chanakya.
