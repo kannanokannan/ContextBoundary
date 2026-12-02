@@ -2,7 +2,7 @@
 
 **AI Data Egress Governance Specification**
 
-Version: 0.1 · Read time: ~12 minutes · License: Apache 2.0
+Version: 0.2 (2026-12-02) · Read time: ~12 minutes · License: Apache 2.0
 
 ---
 
@@ -12,9 +12,13 @@ ContextBoundary is a vendor-neutral, open-source specification for enterprise AI
 
 The framework operates at the technical layer. It overlays existing infrastructure, gateway, and identity stacks rather than replacing them. It is the technical companion to [ContextOps](https://github.com/kannanokannan/contextops), which operates at the organizational layer.
 
-ContextBoundary fills a specific gap. For runtime action authorization, the open standard is AARM v1.0 (Cloud Security Alliance). ContextBoundary maps to its Protocol Gateway architecture as an AARM-aligned strict-determinism profile: all Core requirements (R1–R6) are implemented and CI-verified, while independent conformance review has not yet been undertaken. R7 is a designed deterministic divergence using envelope-drift counting, and R8 OpenTelemetry export is implemented. The reference gateway is verifiable from a clean clone; production deployment remains pending. But AARM is action-authorization-centric and specifies no data-sovereignty or vendor-continuity model. Those extensions - Egress Tiers, vendor/jurisdiction zones and Audit Profiles, vendor continuity - are ContextBoundary's contribution. Production operation and independent CSA TWG evidence review remain required before any AARM conformance claim.
+ContextBoundary fills a specific gap. For runtime action authorization, the open standard is AARM v1.0 (Cloud Security Alliance). ContextBoundary maps to its Protocol Gateway architecture as an AARM-aligned strict-determinism profile: all Core requirements (R1–R6) are implemented and CI-verified, while independent conformance review has not yet been undertaken. R7 is a designed deterministic divergence using envelope-drift counting, and R8 OpenTelemetry export is implemented. The reference gateway is verifiable from a clean clone; production deployment remains pending. But AARM is action-authorization-centric and specifies no data-sovereignty or vendor-continuity model. Those extensions - Egress Tiers, vendor/jurisdiction zones and Audit Profiles, vendor continuity - are ContextBoundary's contribution. The adopting organization MUST establish production operation and obtain independent CSA TWG evidence review before making any AARM conformance claim.
 
 **Which parts of this framework a conformance suite can test.** The testable contract is `boundary-policy-spec.md`, `boundary-conformance-scenarios.md` and `boundary-audit-spec.md`. The crossing rules in `tier-classification.md` and the legal-instrument requirements below are normative obligations on the adopting organization that no suite can check. The five Boundary Zones, the Audit Profiles and the Endpoint Atlas are descriptive models with no machine representation in v0. All three categories are part of the framework; only the first is a conformance target. `README.md` states this division in full.
+
+The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
+
+Examples, notes, rationale, historical descriptions, descriptive models and the changelog are informative.
 
 North Star: the boundary diagram a CIO can read in seconds.
 
@@ -38,7 +42,7 @@ Precise vocabulary is itself a deliverable. Buzzword drift kills shared understa
 
 **Egress Tier** — The classification of a payload by permitted outbound flow: Tier I never leaves the system by default, Tier II may leave only anonymised or aggregated with consent or contractual basis, and Tier III may leave through explicit per-call API escalation.
 
-**Crossing Point** — A defined seam between two Boundary Zones. Every Crossing Point is governed by an explicit legal instrument (MSA, DPA, license, BAA, SCC, or cloud agreement) and an explicit data redaction or tokenization policy.
+**Crossing Point** — A defined seam between two Boundary Zones. The adopting organization MUST govern every Crossing Point with an explicit legal instrument (MSA, DPA, license, BAA, SCC, or cloud agreement) and an explicit data redaction or tokenization policy.
 
 **Audit Profile** — A regulation-specific overlay on the canonical boundary diagram. Each profile constrains specific zones and crossings, defines required asset metadata, and lists evidence required for regulator audit.
 
@@ -46,7 +50,7 @@ Precise vocabulary is itself a deliverable. Buzzword drift kills shared understa
 
 **Vendor Tier Responsibility** — The assignment of specific pipeline stages to specific Boundary Zones. Pipeline stages include data capture, redaction, embedding, retrieval, inference, output sanitization, and audit logging.
 
-**Sovereign Egress** — Any data flow that leaves the Customer Sovereign Zone. All Sovereign Egress events must be classified, contracted, and logged. Silent Sovereign Egress is the primary failure mode the framework prevents.
+**Sovereign Egress** — Any data flow that leaves the Customer Sovereign Zone. The adopting organization MUST classify, contract and log every Sovereign Egress event. Silent Sovereign Egress is the primary failure mode the framework prevents.
 
 **Custody Boundary** — The seam between Compute Vendor and any other zone. Custody boundaries handle the case where customer-owned model weights or data reside on infrastructure operated by another party (Outposts, BYOC GPU, hosted by service vendor).
 
@@ -61,6 +65,8 @@ ContextBoundary operates across three independent axes. The intersection of all 
 | Vendor Tier Responsibility | Which vendor tier operates the stage | Which contract type governs the crossing |
 
 ## The Five Boundary Zones
+
+*Informative: descriptive model.*
 
 ```
 ┌───────────┬───────────┬───────────┬───────────┬───────────┐
@@ -100,19 +106,19 @@ Model inference providers. Tier II or Tier III depending on data classification 
 
 | Tier | Egress Rule | Applies To |
 |------|-------------|------------|
-| **Tier I** | Never leaves the system by default | Sovereign data, PII, regulated records |
-| **Tier II** | Anonymised or aggregated only, with consent or contractual basis | Behavioural metrics, derived insights |
-| **Tier III** | Explicit per-call API escalation | Public data, sanctioned external lookups |
+| **Tier I** | The adopting organization MUST NOT permit Tier I data to leave the system by default | Sovereign data, PII, regulated records |
+| **Tier II** | The adopting organization MAY permit Tier II data to cross only when anonymised or aggregated, with consent or contractual basis | Behavioural metrics, derived insights |
+| **Tier III** | The adopting organization MUST require explicit per-call API escalation | Public data, sanctioned external lookups |
 
-Tier numbering is egress-centric. Lower number = higher protection. This is locked and must not be inverted.
+Tier numbering is egress-centric. Lower number = higher protection. The adopting organization MUST NOT invert this locked order.
 
-Every outbound request is tagged before it crosses the boundary. The audit trail records the decision.
+The adopting organization MUST tag every outbound request before it crosses the boundary. The adopting organization MUST record the decision in the audit trail.
 
-**Scope of automatic enforcement (v0.x).** The reference mechanism specified in `boundary-policy-spec.md` classifies **response** payloads at the crossing: a capability's declared egress tier is the floor, and content detectors may raise it. Classification of **outbound request content** — the arguments and prompts sent to a capability — is not specified in v0 and is not performed by the reference gateway. Invocation of a capability is authorized before dispatch on identity, source trust and autonomy tier; the bytes of the request are not classified. Tagging, declaration and logging of outbound requests are obligations on the adopting organization. Extending classification to request payloads is open design work, and this scope statement will narrow when it ships.
+**Scope of automatic enforcement (v0.x).** The reference mechanism specified in `boundary-policy-spec.md` classifies **response** payloads at the crossing: a capability's declared egress tier is the floor, and content detectors may raise it. Classification of **outbound request content** — the arguments and prompts sent to a capability — is not specified in v0 and is not performed by the reference gateway. Invocation of a capability is authorized before dispatch on identity, source trust and autonomy tier; the bytes of the request are not classified. The adopting organization MUST tag, declare and log outbound requests. Extending classification to request payloads is open design work, and this scope statement will narrow when it ships.
 
 ## Crossing Points and Legal Instruments
 
-Every seam between zones is a Crossing Point. Each Crossing Point must be covered by:
+Every seam between zones is a Crossing Point. The adopting organization MUST cover each Crossing Point with:
 
 1. A named legal instrument (MSA, DPA, license agreement, BAA, SCC, or cloud agreement)
 2. An explicit data handling obligation in that instrument covering AI workloads
@@ -122,6 +128,8 @@ Every seam between zones is a Crossing Point. Each Crossing Point must be covere
 Silent crossings — data flowing between zones without a named instrument — are the primary compliance failure mode ContextBoundary is designed to prevent.
 
 ## Audit Profiles
+
+*Informative: descriptive model.*
 
 An Audit Profile is a regulation-specific overlay on the canonical boundary diagram. Each profile constrains specific zones and crossings, defines required asset metadata, and lists evidence required for regulator audit.
 
@@ -138,6 +146,8 @@ Each Audit Profile answers:
 Audit Profiles do not replace legal advice. They provide architectural responses to regulatory obligations. Legal interpretation remains the responsibility of the adopting organisation.
 
 ## Endpoint Atlas
+
+*Informative: descriptive model.*
 
 The Endpoint Atlas is a registry of specific AI services, models, and infrastructure components classified by which Boundary Zone they operate in.
 
@@ -177,4 +187,8 @@ The two frameworks are designed to be adopted together but can be adopted indepe
 
 Sthala is a governed runtime placement reference that consumes ContextBoundary's egress contract. Sthala decides where the AI runs. ContextBoundary decides where data is permitted to go. They are complementary, not overlapping.
 
-Do not conflate runtime placement decisions (Sthala) with egress governance decisions (ContextBoundary).
+The adopting organization MUST keep runtime placement decisions (Sthala) distinct from egress governance decisions (ContextBoundary).
+
+## Changelog
+
+- 2026-12-02 — v0.2. G2.8 keyword pass on organizational obligations; the Five Boundary Zones, Audit Profiles and Endpoint Atlas are marked informative.
