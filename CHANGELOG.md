@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-02 — G2.8 remaining six documents pending review: BCP 14 keyword pass with explicit subjects, preserving scenario oracles and distinguishing organizational obligations from descriptive models.
 - 2026-12-02 — policy-spec v0.5.0: BCP 14 keyword pass (G2.8); R1 identity outcome aligned with the reference gateway (A02-5).
 - 2026-12-01 — G2.3: the R4 egress ceiling comes from policy, not the request. policy-spec v0.4.0 (identities bind a receiving endpoint; a request can only tighten the ceiling), audit-spec v0.2.1 (R4 replay from policy), scenarios v0.3.0 (S-R4-06, S-R4-07). Reference gateway v1.2.0.
 - 2026-12-01 — Egress Tier wording reconciled across the repository (context-stack DECISIONS 2026-12-01): Tier I never leaves by default, with the tier-classification exceptions; Tier II anonymised or aggregated, with consent or contractual basis. policy-spec v0.3.1.

@@ -2,7 +2,11 @@
 
 **A ContextBoundary control for model and vendor availability risk.**
 
-Version: 0.1 (2026-07-06) · License: Apache 2.0
+Version: 0.2 (2026-12-02) · Pending review (G2.8 keyword pass) · License: Apache 2.0
+
+The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
+
+Examples, rationale, mapping summaries, regulatory notes and the changelog are informative.
 
 ---
 
@@ -16,21 +20,25 @@ June 2026 made this concrete: a government export directive suspended access to 
 
 ## Core vocabulary
 
-**Continuity Class** — A classification of each LLM/Compute Vendor endpoint by availability risk: whether access can be withdrawn by a party other than the vendor or customer (e.g. an export regulator), and how fast. Recorded as an attribute in the Endpoint Atlas.
+**Continuity Class** — A classification of each LLM/Compute Vendor endpoint by availability risk: whether access can be withdrawn by a party other than the vendor or customer (e.g. an export regulator), and how fast. The operator MUST record this class as an attribute in the Endpoint Atlas.
 
-**Fallback Endpoint** — A pre-approved alternate endpoint for a given workload, already classified for Egress Tier, Geography, and Vendor Tier, so that a reroute does not itself create a silent crossing. A fallback that has not been boundary-classified is not a fallback.
+**Fallback Endpoint** — A pre-approved alternate endpoint for a given workload, already classified for Egress Tier, Geography, and Vendor Tier, so that a reroute does not itself create a silent crossing. The operator MUST NOT treat a boundary-unclassified endpoint as a fallback.
 
-**Suspension Event** — Any loss of access to an endpoint not initiated by the customer. Every Suspension Event is an audit event, and any reroute it triggers is a governed crossing.
+**Suspension Event** — Any loss of access to an endpoint not initiated by the customer. The operator MUST audit every Suspension Event. The operator MUST treat any reroute triggered by it as a governed crossing.
 
 ---
 
 ## The control
 
-**V1 — Continuity classification.** Every LLM and Compute Vendor endpoint in the Atlas carries a Continuity Class, including provider nationality and known export/regulatory exposure.
+**V1 — Continuity classification.** The operator MUST assign every LLM and Compute Vendor endpoint in the Atlas a Continuity Class, including provider nationality and known export/regulatory exposure.
 
-**V2 — Fallback pre-classification.** Any workload above a defined criticality has at least one Fallback Endpoint, pre-classified against all three axes. Reroute to an unclassified endpoint is prohibited — the same silent-crossing rule the framework already enforces.
+TODO(chanakya): V1 requires nationality and exposure attributes in the Atlas; the policy-spec endpoint shape requires a continuity_class but does not specify those attributes. Confirm whether these remain operator-side records outside the machine schema.
 
-**V3 — Suspension handling.** A Suspension Event triggers reroute to the Fallback Endpoint through a governed crossing, with an audit entry. No workload silently fails over to an unapproved zone.
+**V2 — Fallback pre-classification.** The operator MUST provide each workload above a defined criticality at least one Fallback Endpoint, pre-classified against all three axes. The implementation MUST NOT reroute to an unclassified endpoint — the same silent-crossing rule the framework already enforces.
+
+TODO(chanakya): V2's above-criticality minimum and all-three-axes classification have no corresponding validation rule in the policy spec. Confirm their operator-side scope; the policy spec itself requires pre-classified fallbacks.
+
+**V3 — Suspension handling.** On suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. If none qualifies, the implementation MUST deny with `no_fallback`. The operator MUST treat the reroute as a governed crossing. The implementation MUST audit the decision. The implementation MUST NOT silently fail over to an unapproved zone.
 
 ---
 
@@ -58,5 +66,7 @@ Export and availability exposure is a moving target. The EU AI Act's own calenda
 ---
 
 ## Changelog
+
+- **2026-12-02** — v0.2 pending review. Expressed V1–V3 using BCP 14; aligned V3 no-fallback handling with A03 X3-8 and policy-spec R5.
 
 - **2026-07-06** — v0.1 created. Vendor/model availability control (V1 continuity classification, V2 fallback pre-classification, V3 suspension handling) specified, prompted by the June 2026 frontier-model export suspension, and mapped to the Endpoint Atlas and Vendor Tier axis. EU AI Act timing note updated to reflect the provisional Digital Omnibus revision. Registered in the public index files.
