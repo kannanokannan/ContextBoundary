@@ -2,7 +2,7 @@
 
 **A ContextBoundary control for model and vendor availability risk.**
 
-Version: 0.2 (2026-12-02) · License: Apache 2.0
+Version: 0.3 (2026-12-02) · License: Apache 2.0
 
 The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
 
@@ -63,7 +63,7 @@ Export and availability exposure is a moving target. The EU AI Act's own calenda
 
 ## Changelog
 
-- **2026-12-02** — G3 draft aligns V3 with policy-spec R5 and A04-3: distinguishes the three denial codes.
+- **2026-12-02** — v0.3. V3 names the three denial codes, worded as policy-spec R5 (A04-3).
 
 - **2026-12-02** — v0.2. Expressed V1–V3 using BCP 14; aligned V3 no-fallback handling with A03 X3-8 and policy-spec R5.
 

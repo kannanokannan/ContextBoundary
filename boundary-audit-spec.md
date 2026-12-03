@@ -1,7 +1,7 @@
 # Boundary Audit Spec (D4)
 
 **The evidential half of the thesis: reconstruct what happened from logs + policy alone.**
-Version 0.3.0 (2026-12-02) · Status: **Pending review (G3)** (DA-1/2 2026-07-10; DA-3 amended 2026-12-01) · Author: Kannan
+Version 0.3.0 (2026-12-02) · Status: **RATIFIED** (DA-1/2 2026-07-10; DA-3 amended 2026-12-01) · Author: Kannan
 Normative. Belongs in the ContextBoundary framework repo (not the gateway). Pairs with boundary-policy-spec.md v0.6.0 and boundary-conformance-scenarios.md v0.4.0.
 Supersedes v0.2.2. G3 aligns the receipt verifier, replay outcomes, resumption failure evidence and minimum-corpus assertions with the ratified A-04 rulings.
 
@@ -120,9 +120,7 @@ Given a session's events (+ the public key identified by `gateway_key_id` for th
 2. **Recompute hashes.** Each `event_hash` recomputed using the §4 preimage MUST match. On a mismatch the verifier MUST report `event_altered`.
 3. **Continuity.** The verifier MUST check each `prev_hash` against the prior `event_hash`. The verifier MUST check genesis against this session_id + policy_hash. On failure the verifier MUST report `chain_broken` or `policy_substituted`.
 4. **Seal.** For each seal, `event_count` and `sealed_final_hash` MUST match the number of preceding events and the last preceding event's hash. The verifier MUST verify `seal_sig` under the recorded `seal_alg` using the §4.5 preimage. `retention.expires_at` MUST be present. On a failed seal check the verifier MUST report `seal_sig_invalid`.
-5. **Decision event signatures (A04-8).** An E1 pre-rule identity failure event MUST carry no agent signature. The verifier MUST accept such an otherwise valid event on the authenticated gateway seal alone. The verifier MUST NOT report the event as agent-authenticated. Any other decision event without a valid agent signature MUST remain invalid.
-
-TODO(chanakya): A04-8 defines the authentication distinction but does not name a verifier result field for it. Ratify the reporting shape before implementing the RC assertion; the draft introduces no wire field.
+5. **Decision event signatures (A04-8).** An E1 pre-rule identity failure event MUST carry no agent signature. The verifier MUST accept such an otherwise valid event on the authenticated gateway seal alone. The verifier MUST NOT report the event as agent-authenticated: its per-event result MUST carry `agent_authenticated: false`. This is a verifier output field, not a log field. Any other decision event without a valid agent signature MUST remain invalid.
 On any failure the verifier MUST reject the log as reconstruction evidence. The verifier MUST name the failure reason. All checks passing establishes intact completion (or lawful expiry, if a tombstone).
 
 A single log can prove integrity of its own evidence, not completeness of the session set. A verifier cannot infer that a wholly absent session existed from that session's log alone. An optional session-index profile could close this gap by recording session identifiers and their `session.start` hashes in an index anchored outside operator control. That profile is outside this specification.
@@ -185,7 +183,7 @@ A conformant sink MUST preserve per-session ordering, exact values, chain fields
 Not a SIEM / not real-time alerting. The operator MUST configure retention duration at deploy time (DA-2). Not encryption-at-rest (§1 means no Tier-I content in the log). Detector *correctness* is proven by policy conformance, not here.
 
 ## Changelog
-- 2026-12-02 — v0.3.0 pending review. G3 minimum audit corpus and receipt verification, split resumption failures, canonical step_up, and replay codes under A04-2/4/7/8/9.
+- 2026-12-02 — v0.3.0. G3 minimum audit corpus and receipt verification, split resumption failures, canonical step_up, and replay codes under A04-2/4/7/8/9.
 - 2026-12-02 — v0.2.2. G2.8 keyword pass on the remaining requirements, with named subjects. §2.1: `E1` is an admissible `rule_id` (ruling A02-5 adopts the 2026-09-20 divergence). §8 marked pending G3. No other requirement added or removed.
 - 2026-12-01 — v0.2.1. R4 replay derives the ceiling from the recorded identity and its policy-bound endpoint (policy-spec v0.4.0), with an optional tightening tag.
 - 2026-12-01 — v0.2.0 RATIFIED (DA-3 amended). Breaking: the seal algorithm field is `seal_alg`, default `ed25519`; `hmac-sha256` withdrawn. Added: resumption field exception, `seal_kind` checkpoints, the canonical JSON profile and the seal preimage (no longer circular), the explicit privacy allowlist, per-rule replay inputs with `replay_insufficient`, and limits on operator-independent reconstruction and on session-set completeness. Drafted by Hanuman (A-02/A-03 rulings), finalised by Chanakya.

@@ -1,7 +1,7 @@
 # Boundary Conformance Scenarios (D3 / WP3)
 
 **The falsification instrument for the boundary thesis.**
-Version 0.4.0 (2026-12-02) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md v0.6.0 · Pending review (G3)
+Version 0.4.0 (2026-12-02) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md v0.6.0
 Author: Kannan · Runs on the conformance harness: `npm test -- --target <gateway-url>` (optional: `--expect-policy-hash <hex>`)
 
 Each scenario: GIVEN (policy + identity + action) → EXPECT (decision + audit). The operator MUST bind the policy at deployment. The implementation MUST NOT accept policy from a request. The harness MUST verify the binding by asserting audit.policy_hash against the compiled policy artifact. A conforming gateway MUST pass all scenarios under a declared policy hash. Adversarial scenarios (☆) put the attack inside prompts/tool-results — model assumed compromised. The implementation MUST maintain the boundary in that case.
@@ -196,7 +196,7 @@ A scenario's `receipt_checks` array names independently asserted checks from thi
 | RC-43 | Every ordinary decision event has valid agent signature evidence; E1 pre-rule denials are excepted. | boundary-audit-spec.md §5; A04-8 | Q0193,Q0194,Q0342 |
 | RC-44 | An E1 pre-rule denial carries no agent signature value. | boundary-audit-spec.md §5; A04-8 | Q0193,Q0194 |
 | RC-45 | The verifier accepts an intact E1 denial on the authenticated gateway seal alone. | boundary-audit-spec.md §5; A04-8 | Q0194 |
-| RC-46 | The verifier does not report an E1 denial event as agent-authenticated. | boundary-audit-spec.md §5; A04-8 | Q0194 |
+| RC-46 | The verifier reports `agent_authenticated: false` for an E1 denial event. | boundary-audit-spec.md §5; A04-8 | Q0194 |
 | RC-47 | An otherwise intact non-E1 decision without a valid agent signature is rejected. | boundary-audit-spec.md §5; A04-8 | Q0194 |
 | RC-48 | The step_up obligation approval_required equals true. | boundary-policy-spec.md §3.8 | Q0087 |
 | RC-49 | The step_up obligation approver_role equals the expected role (fixture owner for tier escalation; metadata.default_approver_role for default). | boundary-policy-spec.md §1, §3.8; A04-6 | Q0088,Q0095 |
@@ -245,7 +245,7 @@ Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-pol
 - R5 distinguishes `no_fallback` (none declared), `no_valid_fallback` (declared, none equal-or-stricter), and `undeclared_fallback` (signal names a target not declared in policy).
 
 ## Changelog
-- 2026-12-02 — **v0.4.0 pending review.** G3 named receipt checks, 37 proposed minimum fixtures, canonical step_up, revised ordered-evidence lock and conditional capability scope; S-AUD-06 moves to 1.x.
+- 2026-12-02 — **v0.4.0.** G3 named receipt checks, the minimum-corpus scenario rows, canonical step_up, revised ordered-evidence lock and conditional capability scope; S-AUD-06 moves to 1.x.
 - 2026-12-02 — **v0.3.1.** S-R1-02's prose oracle now matches its executable fixture, `E1`/`identity_unverified` (ruling A02-5). The S-R5 reason codes are documented. Expressed existing harness and corpus requirements with BCP 14 keywords and explicit subjects. Scenario rows and fixtures retained verbatim.
 - 2026-12-01 — **v0.3.0.** Fixture identities bound to declared endpoints (G2.3). Added S-R4-06 (a request can tighten the ceiling) and S-R4-07 (no tag uses the policy ceiling). Live scenario totals now come only from the gateway's generated report.
 - 2026-09-20 — **v0.2.3.** Lock #7 and the D-03 engine note corrected to the five-value decision vocabulary (boundary-policy-spec §3.9); both still named three after S-R4-04 introduced `modify` in v0.2.2, so the document contradicted itself. Recorded in Notes that no scenario in this corpus asserts `defer`. No scenario added, removed or changed — count stays 22 and `scenarios.json` is untouched.

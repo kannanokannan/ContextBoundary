@@ -1,7 +1,7 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.6.0 (2026-12-02) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; R4 ceiling bound to the identity's endpoint (G2.3) 12-01; BCP 14 keywords throughout (G2.8) 12-02; **Pending review (G3)** · License: Apache 2.0
+Version: 0.6.0 (2026-12-02) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; R4 ceiling bound to the identity's endpoint (G2.3) 12-01; BCP 14 keywords throughout (G2.8) 12-02; **canonical `step_up`, R5 codes (G3) 12-02** · License: Apache 2.0
 
 Supersedes v0.5.0. G3 aligns the canonical decision vocabulary, default handling and R5 denial codes with the ratified A-04 rulings.
 
@@ -334,7 +334,7 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
     "apiVersion": {"const": "contextboundary/v0"},
     "kind": {"const": "BoundaryPolicy"},
     "metadata": {"type":"object","required":["name","default_decision"],
-      "properties":{"default_decision":{"enum":["deny","step_up"]},"default_approver_role":{"type":"string"}},
+      "properties":{"default_decision":{"enum":["deny","step_up","approve"]},"default_approver_role":{"type":"string"}},
       "allOf":[{"if":{"properties":{"default_decision":{"const":"step_up"}},"required":["default_decision"]},"then":{"required":["default_approver_role"]}}]},
     "tiers": {"type":"array","minItems":1,"items":{"type":"object","required":["id"],
       "properties":{"domain":false}}},
@@ -362,7 +362,7 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
 ```
 Validation rules:
 - The compiler MUST resolve every identity's `endpoint` against the declared endpoint IDs. This cross-reference is outside the abridged schema.
-- The validator MUST reject a default outside the canonical `deny` and `step_up` vocabulary after source alias normalization. The validator MUST reject `step_up` without `metadata.default_approver_role`.
+- The schema admits `approve` only as the deprecated source alias (§2). The validator MUST reject a default outside the canonical `deny` and `step_up` vocabulary after source alias normalization. The validator MUST reject `step_up` without `metadata.default_approver_role`.
 - The validator MUST reject `tiers[].domain` in v0 (Q1).
 - The validator MUST reject wildcard characters in `trusted_sources` items (Q2).
 - The validator MUST warn on an empty `trusted_sources` list (Q2). This warning is not expressible in JSON Schema.
@@ -375,13 +375,10 @@ Notes:
 - Q1 tiers: the implementation MUST use a global ordinal ladder (§3.1). `domain` is reserved for v1.
 - Q2 trusted_sources: the validator MUST accept exact IDs only (§3.3). The validator MUST warn on an empty list.
 - Q3 approval: the implementation MUST record and return an obligation on terminal approval (§3.8). Brokering is Phase C.
-
-TODO(chanakya): agent-authority-enforcement.md E2 still uses the superseded approval decision literal; that document is outside J16's seven-file scope. Align it during finalisation.
 - Q4 egress: the implementation MUST use the declared floor (§3.7). Detectors MUST NOT lower protection. The implementation MUST escalate uncertainty. General DLP is outside the scope.
 
 ## Changelog
-- 2026-12-02 — **v0.6.0 pending review.** Canonical `step_up` decision and default policy behavior, default approver role, and three R5 denial codes (A04-3, A04-5, A04-6).
-
+- 2026-12-02 — **v0.6.0.** G3: `step_up` replaces `approve` (A02-3, A04-5), with `approve` kept as a deprecated source alias; a `step_up` default holds unmatched actions under `metadata.default_approver_role` (A04-6); R5 names three denial codes (A04-3). Drafted by Hanuman, finalised by Chanakya.
 - 2026-12-02 — **v0.5.0.** G2.8 BCP 14 keyword pass: every requirement carries one keyword and a named subject (implementation, compiler, validator, policy author, caller); examples, notes and the changelog are declared informative. No requirement added or removed; no intended strength change. Three strength questions resolved: closed by default is MUST NOT allow; `default_decision` MUST be `deny` or `approve`; the detector set SHOULD stay small. R1 identity outcome aligned with the gateway (A02-5: `E1`/`identity_unverified`). Drafted by Hanuman, finalised by Chanakya.
 - 2026-12-01 — **v0.4.0.** Breaking: identities require a declared receiving endpoint (`identities[].endpoint`). R4 derives the response ceiling from that endpoint's zone; an action-supplied `crossing_egress_tier` can only tighten it, and `null` equals omitted. Fixes the caller-supplied ceiling (G2.3; external reviews Kimi 1.1, Astra B01). Option B, an explicit `crossings:` block, is parked.
 - 2026-12-01 — **v0.3.1.** Editorial: §0 and §3.2 tier descriptions follow the 2026-12-01 Egress Tier decision (context-stack DECISIONS): Tier I never leaves by default; Tier II anonymised or aggregated, with consent or contractual basis. No rule or mechanism changed.
