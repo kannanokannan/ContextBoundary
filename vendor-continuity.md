@@ -2,7 +2,7 @@
 
 **A ContextBoundary control for model and vendor availability risk.**
 
-Version: 0.2 (2026-12-02) · License: Apache 2.0
+Version: 0.3 (2026-12-02) · License: Apache 2.0
 
 The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
 
@@ -34,7 +34,7 @@ June 2026 made this concrete: a government export directive suspended access to 
 
 **V2 — Fallback pre-classification.** The operator MUST provide each workload above a defined criticality at least one Fallback Endpoint, pre-classified against all three axes. The implementation MUST NOT reroute to an unclassified endpoint — the same silent-crossing rule the framework already enforces. The criticality threshold and the three-axis classification are operator-side; the machine-checkable part is that fallbacks are declared in policy and equal-or-stricter (policy-spec §3.5, R5).
 
-**V3 — Suspension handling.** On suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. If no fallback is declared, the implementation MUST deny with `no_fallback`; if fallbacks are declared but none qualifies, it MUST deny with `no_valid_fallback`. The operator MUST treat the reroute as a governed crossing. The implementation MUST audit the decision. The implementation MUST NOT silently fail over to an unapproved zone.
+**V3 — Suspension handling.** On suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. The implementation MUST deny with `undeclared_fallback` if the signal names a target not declared in policy. Otherwise, if no fallback is declared, the implementation MUST deny with `no_fallback`. If fallbacks are declared but none qualifies, the implementation MUST deny with `no_valid_fallback`. The operator MUST treat the reroute as a governed crossing. The implementation MUST audit the decision. The implementation MUST NOT silently fail over to an unapproved zone.
 
 ---
 
@@ -62,6 +62,8 @@ Export and availability exposure is a moving target. The EU AI Act's own calenda
 ---
 
 ## Changelog
+
+- **2026-12-02** — v0.3. V3 names the three denial codes, worded as policy-spec R5 (A04-3).
 
 - **2026-12-02** — v0.2. Expressed V1–V3 using BCP 14; aligned V3 no-fallback handling with A03 X3-8 and policy-spec R5.
 

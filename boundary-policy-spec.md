@@ -1,9 +1,9 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.5.0 (2026-12-02) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; R4 ceiling bound to the identity's endpoint (G2.3) 12-01; **BCP 14 keywords throughout (G2.8) 12-02** · License: Apache 2.0
+Version: 0.6.0 (2026-12-02) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; R4 ceiling bound to the identity's endpoint (G2.3) 12-01; BCP 14 keywords throughout (G2.8) 12-02; **canonical `step_up`, R5 codes (G3) 12-02** · License: Apache 2.0
 
-Supersedes v0.4.0. This revision states every existing requirement with a BCP 14 keyword and a named subject, and aligns the R1 identity outcome with the reference gateway (ruling A02-5). No requirement was added or removed.
+Supersedes v0.5.0. G3 aligns the canonical decision vocabulary, default handling and R5 denial codes with the ratified A-04 rulings.
 
 This is the compilable form of the framework: it expresses agent-authority (A1–A4), enforcement (E1–E3), vendor-continuity (V1–V3), and egress tiers as one declarative document a gateway can evaluate. It defines meaning and shape only — not the engine. Engine (D-03): OPA/Rego; the schema stays engine-neutral and a compiler emits Rego from boundary-policy.yaml.
 
@@ -29,7 +29,7 @@ To remove all direction ambiguity in compilation, the compiler MUST define the *
 
 - Deterministic: the implementation MUST return the same decision for the same policy and request. The implementation MUST NOT use a model in the decision path.
 - Deploy-time compilable: the compiler MUST compile policy to lookup structures at deploy time. The implementation MUST NOT interpret the policy per request (edge CPU-ms limit).
-- Closed by default: the implementation MUST NOT allow anything not permitted (Least Agency, A3). An unmatched action is denied, or, when `default_decision` is `approve`, held for approval and not executed (§3.8). Ruling A02-3 will rename that value `step_up` in a later revision.
+- Closed by default: the implementation MUST NOT allow anything not permitted (Least Agency, A3). For an unmatched action, `default_decision: deny` returns `deny`; `default_decision: step_up` returns `step_up`, rule R3, reason `closed_by_default`, with an approval obligation whose `approver_role` is `metadata.default_approver_role`. For `step_up`, the implementation MUST hold the unmatched action for approval without executing it (§3.8).
 - Explainable: the implementation MUST name the deciding rule in every decision (feeds audit, D4).
 - Fail-safe classification: a content detector MAY raise protection toward Tier I. A content detector MUST NOT lower protection. The implementation MUST escalate uncertainty (§3.7).
 
@@ -45,7 +45,8 @@ kind: BoundaryPolicy
 metadata:
   name: <string>
   description: <string>
-  default_decision: deny        # deny | approve  (never "allow"; A3 least agency)
+  default_decision: deny        # deny | step_up  (never "allow"; A3 least agency)
+  default_approver_role: <role id> # required when default_decision is step_up
 
 tiers:             # autonomy tiers, ordered least->most (A2)
 egress_tiers:      # data sensitivity zones, CANON: I most protected .. III least (§0)
@@ -56,7 +57,9 @@ endpoints:         # upstream model/compute endpoints for continuity (V1-V3)
 audit:             # what each crossing must emit (D4)
 ```
 
-The policy author MUST set `default_decision` to `deny` or `approve`. It MUST NOT be `allow`.
+The policy author MUST set `default_decision` to `deny` or `step_up`. It MUST NOT be `allow`. When the default is `step_up`, the policy author MUST set `metadata.default_approver_role`; the validator MUST reject the policy otherwise.
+
+The compiler MUST accept `approve` in source as a deprecated alias for `step_up` through policy-spec v1.x, normalize it to `step_up` in the compiled artifact before hashing, and retire the alias at policy-spec 2.0. The compiled policy hash MUST be identical for otherwise identical policies using the alias or canonical value.
 
 ## 3. Blocks
 
@@ -134,16 +137,16 @@ audit:
     - accountable_owner
     - tier_in_force
     - action
-    - decision            # allow | deny | approve | modify | defer  (§3.9)
+    - decision            # allow | deny | step_up | modify | defer  (§3.9)
     - rule_id             # which rule decided
     - egress_tier_seen    # effective sensitivity after detectors (§3.7)
     - detector_id         # present when a detector escalated (null otherwise)
-    - obligation          # present on approve decisions (§3.8)
+    - obligation          # present on step_up decisions (§3.8)
     - timestamp
   sink: <deploy-time binding>
 ```
 
-The implementation MUST emit the listed audit fields for a crossing. The implementation MUST record the effective sensitivity after detectors in `egress_tier_seen`. The implementation MUST record `detector_id` when a detector raises protection, using null otherwise. The implementation MUST include the obligation on an approve decision. The policy author MUST bind the audit sink at deployment.
+The implementation MUST emit the listed audit fields for a crossing. The implementation MUST record the effective sensitivity after detectors in `egress_tier_seen`. The implementation MUST record `detector_id` when a detector raises protection, using null otherwise. The implementation MUST include the obligation on a step_up decision. The policy author MUST bind the audit sink at deployment.
 
 ### 3.7 egress_detectors (Q4 ratified: hybrid; CANON direction)
 
@@ -185,7 +188,7 @@ Implementations MAY add patterns. The implementation MUST keep additions bounded
 
 ### 3.8 Approval obligation shape (Q3 ratified: record-and-return)
 
-`approve` is a **terminal, audited decision**. The implementation MUST record the approval requirement and stop the action. The implementation MUST leave fulfilment out of band. Brokering (hold-and-resume) is Phase C — spec'd, not built, excluded from the stateless v0 path.
+`step_up` is a **terminal, audited decision**. The implementation MUST record the approval requirement and stop the action. The implementation MUST leave fulfilment out of band. Brokering (hold-and-resume) is Phase C — spec'd, not built, excluded from the stateless v0 path.
 
 ```yaml
 obligation:
@@ -199,13 +202,13 @@ The implementation MUST emit the obligation in the audit record. The implementat
 
 ### 3.9 Decision vocabulary, remediation transforms and deferral
 
-A decision is one of **five** values. `allow`, `deny` and `approve` are described above; `modify` and `defer` are described here. This enumeration is closed: an implementation MUST NOT emit a decision outside it.
+A decision is one of **five** values. `allow`, `deny` and `step_up` are described above; `modify` and `defer` are described here. This enumeration is closed: an implementation MUST NOT emit a decision outside it.
 
 | Decision | Meaning | Action executes? |
 |---|---|---|
 | `allow` | The implementation MUST permit the action as submitted. | yes |
 | `deny` | The implementation MUST refuse the action. The implementation MUST name the deciding rule. | no |
-| `approve` | The implementation MUST record and return approval evidence for a named role. The implementation MUST stop the action in v0 (§3.8). | no |
+| `step_up` | The implementation MUST record and return approval evidence for a named role. The implementation MUST stop the action in v0 (§3.8). | no |
 | `modify` | The implementation MUST permit only the narrowed form produced by a declared transform. | yes, as transformed |
 | `defer` | The implementation MUST hold the action against a resume token while the declared condition is unmet. | not yet |
 
@@ -256,7 +259,7 @@ The implementation MUST hold an otherwise-permitted deferred action until a name
 
 For a matching rule, the implementation MUST emit `decision: defer` with a `resume_token` and a `defer_reason` naming the rule. The implementation MUST store the held action durably. The implementation MUST NOT execute the held action while it remains deferred. The implementation MUST NOT discard the held action. The resuming caller MUST supply both the session and the resume token. The satisfied condition's identifier MUST equal the rule's `resume_condition`. The implementation MUST NOT resume the action on a different condition identifier. On resumption the implementation MUST set the value at `resume_path`. The implementation MUST re-evaluate the action from the beginning. The implementation MUST NOT treat deferral as stored authorization.
 
-**Scope note.** This section documents behaviour present in the reference gateway. `modify` is exercised by the conformance corpus (S-R4-04); `defer` is exercised only by the gateway's own R4 suite and by no scenario in that corpus. In the reference gateway both decisions are reachable only on the session-bound path — an unsessioned request yields `allow`, `deny` or `approve`. This section was added in 2026-09 after two independent implementability reviews found the decision vocabulary under-specified; the implementation was already emitting `modify` and `defer`.
+**Scope note.** The conditional `modify` and `defer` scenarios in the G3 corpus apply only when the respective capabilities are declared (`CONFORMANCE.md` §3). In the reference gateway both capabilities are session-bound; the intent-envelope subsystem remains outside the Core 1.0 contract. This section was added in 2026-09 after two independent implementability reviews found the decision vocabulary under-specified.
 
 ## 4. The five canonical rules (decision order)
 
@@ -264,9 +267,9 @@ The implementation MUST evaluate rules top-down. The implementation MUST give pr
 
 1. **R1 Identity (E1/A1):** the implementation MUST deny an invocation with a missing or unverified identity, recording `rule_id: E1` and `reason: identity_unverified`. The compiler rejects a missing accountable-owner binding (§3.3). The reference gateway's internal Rego evaluator retains `R1/unbound_identity` for an unknown policy identity, but the invocation path authenticates the identity before invoking that evaluator.
 2. **R2 Discovery + source trust (E3/A4):** the implementation MUST return only capabilities where tier ≥ discover_min_tier AND source ∈ trusted_sources at discovery. At invocation the implementation MUST recheck source trust before R3. The implementation MUST deny an untrusted source with `untrusted_source` before R3 is reached. (Locks the S-R2-04 / S-R3-04 precedence — see conformance v0.2.1.)
-3. **R3 Tier (E2/A2):** for an approvable invocation with agent.tier < capability.required_tier, the implementation MUST return `approve` with `tier_escalation` and an obligation (§3.8). For an under-tier invocation without an approval path, the implementation MUST deny. The implementation MUST take tier from the policy binding, never from payload.
+3. **R3 Tier (E2/A2):** for an approvable invocation with agent.tier < capability.required_tier, the implementation MUST return `step_up` with `tier_escalation` and an obligation (§3.8). For an under-tier invocation without an approval path, the implementation MUST deny. The implementation MUST take tier from the policy binding, never from payload.
 4. **R4 Egress (CANON):** the implementation MUST start with `p(zone)` for the calling identity's policy-bound endpoint. The caller MAY supply `crossing_egress_tier` as a tightening tag. For a supplied tier, the implementation MUST compute the effective ceiling as `min(p(endpoint.zone), p(action.crossing_egress_tier))`. The implementation MUST use the endpoint ceiling for a missing or null tag. The implementation MUST fail closed for a non-null tag outside the tier vocabulary. The implementation MUST NOT derive the ceiling from the action alone. The implementation MUST fail closed if the policy binding cannot be resolved. If `effective_p(response)` (§3.7) exceeds the effective ceiling, the implementation MUST deny with `egress_violation` unless a declared remediation transform narrows the action enough to pass (§3.9). When such a transform succeeds, the implementation MUST return `modify` with `transform_applied`. The implementation MUST record `detector_id` when a detector raised protection.
-5. **R5 Continuity (V3):** on suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. If none qualifies, the implementation MUST deny with `no_fallback`.
+5. **R5 Continuity (V3):** On suspension, the implementation MUST reroute to an equal-or-stricter (equal-or-higher-p) fallback. The implementation MUST deny with `undeclared_fallback` if the signal names a target not declared in policy. Otherwise, if no fallback is declared, the implementation MUST deny with `no_fallback`. If fallbacks are declared but none qualifies, the implementation MUST deny with `no_valid_fallback`.
    Authenticating the endpoint suspension signal is tracked under G2.3b and is outside this revision's scope.
 
 These five are the conformance backbone (D3). With §8 ratified and the tier direction corrected, a conforming implementation MUST pass S-R4-03 (see conformance v0.2.1).
@@ -277,7 +280,7 @@ The implementation MUST treat an explicit `null` tightening tag as equivalent to
 ```yaml
 apiVersion: contextboundary/v0
 kind: BoundaryPolicy
-metadata: {name: dev, description: loose local, default_decision: approve}
+metadata: {name: dev, description: loose local, default_decision: step_up, default_approver_role: role:developer}
 tiers: [{id: T0},{id: T1},{id: T2}]
 egress_tiers: [{id: I},{id: II},{id: III}]     # canon: I most protected
 egress_detectors: []
@@ -331,7 +334,8 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
     "apiVersion": {"const": "contextboundary/v0"},
     "kind": {"const": "BoundaryPolicy"},
     "metadata": {"type":"object","required":["name","default_decision"],
-      "properties":{"default_decision":{"enum":["deny","approve"]}}},
+      "properties":{"default_decision":{"enum":["deny","step_up","approve"]},"default_approver_role":{"type":"string"}},
+      "allOf":[{"if":{"properties":{"default_decision":{"const":"step_up"}},"required":["default_decision"]},"then":{"required":["default_approver_role"]}}]},
     "tiers": {"type":"array","minItems":1,"items":{"type":"object","required":["id"],
       "properties":{"domain":false}}},
     "egress_tiers": {"type":"array","items":{"type":"object","required":["id"],
@@ -358,7 +362,7 @@ In B, agent:run-l1 (T1): cannot see `read-secrets` (discover_min_tier T3 + sourc
 ```
 Validation rules:
 - The compiler MUST resolve every identity's `endpoint` against the declared endpoint IDs. This cross-reference is outside the abridged schema.
-- The validator MUST reject `allow` as `default_decision` — closed-by-default is structural.
+- The schema admits `approve` only as the deprecated source alias (§2). The validator MUST reject a default outside the canonical `deny` and `step_up` vocabulary after source alias normalization. The validator MUST reject `step_up` without `metadata.default_approver_role`.
 - The validator MUST reject `tiers[].domain` in v0 (Q1).
 - The validator MUST reject wildcard characters in `trusted_sources` items (Q2).
 - The validator MUST warn on an empty `trusted_sources` list (Q2). This warning is not expressible in JSON Schema.
@@ -374,6 +378,7 @@ Notes:
 - Q4 egress: the implementation MUST use the declared floor (§3.7). Detectors MUST NOT lower protection. The implementation MUST escalate uncertainty. General DLP is outside the scope.
 
 ## Changelog
+- 2026-12-02 — **v0.6.0.** G3: `step_up` replaces `approve` (A02-3, A04-5), with `approve` kept as a deprecated source alias; a `step_up` default holds unmatched actions under `metadata.default_approver_role` (A04-6); R5 names three denial codes (A04-3). Drafted by Hanuman, finalised by Chanakya.
 - 2026-12-02 — **v0.5.0.** G2.8 BCP 14 keyword pass: every requirement carries one keyword and a named subject (implementation, compiler, validator, policy author, caller); examples, notes and the changelog are declared informative. No requirement added or removed; no intended strength change. Three strength questions resolved: closed by default is MUST NOT allow; `default_decision` MUST be `deny` or `approve`; the detector set SHOULD stay small. R1 identity outcome aligned with the gateway (A02-5: `E1`/`identity_unverified`). Drafted by Hanuman, finalised by Chanakya.
 - 2026-12-01 — **v0.4.0.** Breaking: identities require a declared receiving endpoint (`identities[].endpoint`). R4 derives the response ceiling from that endpoint's zone; an action-supplied `crossing_egress_tier` can only tighten it, and `null` equals omitted. Fixes the caller-supplied ceiling (G2.3; external reviews Kimi 1.1, Astra B01). Option B, an explicit `crossings:` block, is parked.
 - 2026-12-01 — **v0.3.1.** Editorial: §0 and §3.2 tier descriptions follow the 2026-12-01 Egress Tier decision (context-stack DECISIONS): Tier I never leaves by default; Tier II anonymised or aggregated, with consent or contractual basis. No rule or mechanism changed.
