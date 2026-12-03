@@ -46,7 +46,7 @@ A conforming claimant states its claim in this form, and in no shorter form:
 
 ## 5. The declaration checklist
 
-The checklist for Core *V* lists every requirement classed `1.x` or `declare-only` in the gap triage for *V* (A-04 for 1.0). Each item cites the document, section and requirement. A declaration is YAML:
+The checklist for Core *V* lists every requirement classed `1.x` or `declare-only` in the gap triage for *V* (A-04 for 1.0). For 1.0 it is `CONFORMANCE-CHECKLIST.md`. Each item cites the document, section and requirement. A declaration is YAML:
 
 ```yaml
 contextboundary_declaration: "1.0.0"
