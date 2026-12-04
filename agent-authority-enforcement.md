@@ -2,7 +2,7 @@
 
 **A ContextBoundary runtime control set for agentic AI.**
 
-Version: 0.3 (2026-12-02) · License: Apache 2.0
+Version: 1.0.0 (2026-12-03) · License: Apache 2.0
 
 The key words “MUST”, “MUST NOT”, “REQUIRED”, “SHALL”, “SHALL NOT”, “SHOULD”, “SHOULD NOT”, “RECOMMENDED”, “NOT RECOMMENDED”, “MAY”, and “OPTIONAL” in this document are to be interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
 
@@ -50,6 +50,8 @@ No new axis is introduced. The implementation MUST enforce agent authority throu
 ---
 
 ## Changelog
+
+- **2026-12-03** — v1.0.0. Released as ContextBoundary 1.0.0. No requirement changed from 0.3.
 
 - **2026-12-02** — v0.3. E2 uses the canonical `step_up` decision (A02-3, A04-5). No other change.
 

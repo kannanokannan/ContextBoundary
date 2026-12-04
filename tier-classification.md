@@ -1,6 +1,6 @@
 # Egress Tier Classification
 
-Version: 0.2.0 (2026-12-02)
+Version: 1.0.0 (2026-12-03)
 
 ContextBoundary defines three egress tiers. The classification governs where data is permitted to flow, not merely how sensitive it is. Tier I is the most restrictive. The adopting organization MUST NOT permit Tier I data to leave the system by default; the exceptions are the crossing rules below. Tier III is the least restrictive. The adopting organization MAY permit Tier III egress via explicit per-call API escalation. All tiers are deployment-agnostic.
 
@@ -107,4 +107,5 @@ The adopting organization MUST record explicit classification metadata for every
 
 ## Changelog
 
+- 2026-12-03 — v1.0.0. Released as ContextBoundary 1.0.0. No requirement changed from 0.2.0.
 - 2026-12-02 — v0.2.0. Target infrastructure and connectivity marked informative (reference architecture). The Tier I raw-form restriction is scoped to the default, with the crossing rules as the only exceptions (ruling A03 X3-1). G2.8 keyword pass with named organizational subjects and unchanged crossing conditions.

@@ -1,0 +1,38 @@
+# Releases
+
+A ContextBoundary release pins every normative document by version, the conformance corpus, and the reference implementation that demonstrates it. A claim under `CONFORMANCE.md` names a release. Each release is identified by the git tag `vX.Y.Z` on this repository. This file records what each tag contains. Entries are added, never edited.
+
+## 1.0.0 — 2026-12-03
+
+**Normative documents**
+
+| Document | Version |
+|---|---|
+| `boundary-policy-spec.md` | 1.0.0 |
+| `boundary-audit-spec.md` | 1.0.0 |
+| `boundary-conformance-scenarios.md` | 1.0.0 |
+| `CONFORMANCE.md` | 1.0.0 |
+| `CONFORMANCE-CHECKLIST.md` | 1.0.0 |
+| `agent-authority-enforcement.md` | 1.0.0 |
+| `vendor-continuity.md` | 1.0.0 |
+| `tier-classification.md` | 1.0.0 (organizational) |
+| `FRAMEWORK.md` | 1.0.0 (organizational) |
+
+**Conformance corpus.** `contextboundary-gw` tag `v2.0.0`:
+
+- `test/conformance/scenarios.json`: SHA-256 of the CR-stripped file `2c4e25accf7070c261b39ab563547683435cf65a0cb76716ecf4e2cf98bb72ad`
+- fixture policy `policy/boundary-policy.yaml`: `19d1942fe5e7f7b396e2d6476b7ec6a15f0aababd5d9e792c8fdb00d04ca60fc`
+- compiled policy artifact hash: `2617f27ece88c0338f6fbf06967b8a19f9a373b06c9e9ceb41df46205bba73d7`
+
+The scenario count and verdict are in that tag's generated `test/conformance/CONFORMANCE.md`.
+
+**Reference implementation.** `contextboundary-gw` v2.0.0 passes the corpus. That is a demonstration that the corpus is satisfiable, not a certification of the gateway.
+
+**What 1.0 promises** (`context-stack/VERSIONING.md` §2 and §5): within 1.x, nothing that conformed stops conforming. A breaking change is a 2.0.
+
+**Not in this release:**
+
+- *Informative material*, not pinned: the boundary diagram, vendor tier matrix, Endpoint Atlas (`vendors.md`), Audit Profiles (`gdpr.md`), `contextops-mapping.md`, `maturity-ladder.md`, `patterns/`, `consulting/`, `examples/`, the AARM gap analysis, `RATIONALE.md` and `ARCHITECTURE.md`.
+- *The intent-envelope subsystem* (`README.md`, "Normative status of each document").
+- *Core 1.0.* ContextOps is still 0.x. Core 1.0 (`context-stack/VERSIONING.md` §3) is cut when ContextOps has its own normative pass.
+- *An AARM conformance claim.* The claim ceiling is unchanged.

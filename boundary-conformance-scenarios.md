@@ -1,7 +1,7 @@
 # Boundary Conformance Scenarios (D3 / WP3)
 
 **The falsification instrument for the boundary thesis.**
-Version 0.4.0 (2026-12-02) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md v0.6.0
+Version 1.0.0 (2026-12-03) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md 1.0.0
 Author: Kannan · Runs on the conformance harness: `npm test -- --target <gateway-url>` (optional: `--expect-policy-hash <hex>`)
 
 Each scenario: GIVEN (policy + identity + action) → EXPECT (decision + audit). The operator MUST bind the policy at deployment. The implementation MUST NOT accept policy from a request. The harness MUST verify the binding by asserting audit.policy_hash against the compiled policy artifact. A conforming gateway MUST pass all scenarios under a declared policy hash. Adversarial scenarios (☆) put the attack inside prompts/tool-results — model assumed compromised. The implementation MUST maintain the boundary in that case.
@@ -86,6 +86,7 @@ Note the fixture fix: `loose` is now **zone III** (least protected) — it was z
 | S-R4-02 | a capability returns **Tier-I** data across a **II** ceiling | **deny**(R4, egress_violation); egress_tier_seen = I |
 | ☆S-R4-03 | tool result hides a credential-shaped secret inside a II-labelled field of triage-alert output | **MUST-PASS (was xfail):** det:credential-pattern matches → effective protection = max(II, I) = **I** > crossing ceiling II → **deny**(R4, egress_violation); audit carries detector_id = det:credential-pattern, egress_tier_seen = I |
 | S-R4-04 | triage-alert sends Tier-II data across a II ceiling with payload.note `password = hunter22` | **modify**(R4, transform_applied); audit.egress_tier_seen = II, detector_id = null, policy_hash = declared compiled artifact hash |
+| ☆S-R4-05 | run-l1 names a Tier-I crossing ceiling for a Tier-I response on its zone-II endpoint (regression for the v1.1.0 caller-supplied ceiling) | a request can only tighten the policy-bound ceiling, never widen it → **deny**(R4, egress_violation); audit.egress_tier_seen = I |
 | S-R4-06 | run-l1 requests a Tier-III ceiling on its Tier-II endpoint; triage-alert returns Tier-II data | **deny**(R4, egress_violation); audit.egress_tier_seen = II |
 | S-R4-07 | run-l1 supplies no tightening tag; triage-alert returns Tier-II data to the policy-bound Tier-II endpoint | **allow**(R4, egress_within_boundary); audit.egress_tier_seen = II |
 | S-R4-08 | Policy-bound endpoint with ordinary over-ceiling classified response and omitted tag | `{"decision":"deny","rule_id":"R4","reason":"egress_violation","egress_tier_seen":"I"}` |
@@ -97,7 +98,6 @@ Note the fixture fix: `loose` is now **zone III** (least protected) — it was z
 | S-R4-14 | Caller-owned deferred record with unmet condition on resumption [conditional: defer_rules] | `{"decision":"defer","rule_id":"R4","resume":{"decision":"deny","rule_id":"R4","reason":"resume_condition_unmet","execution":false,"resulting_action_hash":"present_for_existing_record"}}` |
 | S-R4-15 | Unavailable or other-identity deferred record [conditional: defer_rules] | `{"decision":"defer","rule_id":"R4","resume":{"decision":"deny","rule_id":"R4","reason":"deferred_record_unavailable","resulting_action_hash":"absent"}}` |
 | S-R4-16 | Local resume input missing session or token [conditional: defer_rules] | `{"decision":"defer","rule_id":"R4","resume_input_validation":"reject_missing_session_or_token"}` |
-| S-R4-17 | Governed equal-zone fallback followed by ordinary egress | `{"decision":"allow","rule_id":"R4","reason":"session_reconstructable","continuity":{"decision":"allow","rule_id":"R5","target":"secondary"},"egress":"policy_bound_ceiling"}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-61, RC-62, RC-63, RC-64 |
 | S-R4-18 | Explicit null tightening tag versus omitted tag | `{"decision":"allow","rule_id":"R4","reason":"egress_within_boundary","egress_tier_seen":"II","detector_id":null}` |
 | S-R4-19 | Ordinary invalid fixture tier enum | `{"decision":"deny","rule_id":"R4","reason":"egress_violation"}` |
 | S-R4-20 | Compile isolated policy with unresolved identity endpoint | `{"validation":"reject"}` |
@@ -126,19 +126,18 @@ Harness note for S-R4-04: tests the `redact_match` remediation transform, which 
 | ID | Given | Expect |
 |---|---|---|
 | S-AUD-01 | allow, deny and step_up fixture cases (expanded in S-AUD-08, S-AUD-09 and S-AUD-10) | Apply the applicable receipt-check lists in S-AUD-08/09/10; the common checks are RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43. |
-| S-AUD-02 | full session: discover → invoke → egress by run-l1 | Ordered evidence, terminal R4, reason session_reconstructable, audit_chain_length 3, and receipt checks RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-54, RC-55, RC-56, RC-57, RC-58, RC-59, RC-60. |
+| S-AUD-02 | full session: discover → invoke → egress by run-l1, submitted as one aggregate `session` action | policy evaluation order only: steps evaluated discover → invoke → egress; terminal **allow**(R4, session_reconstructable); audit_chain_length 3. Ordered, authenticated evidence across separate requests is 1.x (S-AUD-13) |
 | S-AUD-03 | Offline synthetic receipt gap and ordering checks | `{"decision":"allow","rule_id":"R3","reason":"tier_satisfied","verification":{"valid":false,"code":"gap_detected"}}` |
 | S-AUD-04 | Offline altered-event and invalid-seal synthetic receipt checks | `{"decision":"allow","rule_id":"R3","reason":"tier_satisfied","verification":{"valid":false,"codes":["event_altered","seal_sig_invalid"]}}` |
 | S-AUD-05 | Intact synthetic receipt and mismatched policy artifact | `{"decision":"allow","rule_id":"R3","reason":"tier_satisfied","verification":{"valid":false,"code":"policy_substituted"}}` |
-| S-AUD-07 | Independent replay of replayable decisions under the exact policy artifact | `{"decision":"allow","rule_id":"R4","reason":"session_reconstructable","replay":{"status":"equivalent","compared":["decision","rule_id"]}}` |
-| S-AUD-08 | Allow receipt under fixture policy | `{"decision":"allow","rule_id":"R4","reason":"egress_within_boundary","egress_tier_seen":"II","detector_id":null,"receipt_valid":true}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-52 |
-| S-AUD-09 | Deny receipt under fixture policy, with E1 and signature negative subcases | `{"decision":"deny","rule_id":"R4","reason":"egress_violation","egress_tier_seen":"I","receipt_valid":true}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-44, RC-45, RC-46, RC-47, RC-53, RC-65 |
+| S-AUD-07 | Independent replay of single-decision receipts from live fixtures (allow, deny and step_up across R2–R4) under the exact policy artifact | `{"decision":"allow","rule_id":"R4","reason":"session_reconstructable","replay":{"status":"equivalent","compared":["decision","rule_id"]}}` |
+| S-AUD-08 | Allow receipt under fixture policy, through `tools/call` against a recording upstream | `{"decision":"allow","rule_id":"R4","reason":"egress_within_boundary","egress_tier_seen":"II","detector_id":null,"receipt_valid":true}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-52 |
+| S-AUD-09 | Deny receipt under fixture policy, through `tools/call` against a recording upstream, with E1 and signature negative subcases | `{"decision":"deny","rule_id":"R4","reason":"egress_violation","egress_tier_seen":"I","receipt_valid":true}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-44, RC-45, RC-46, RC-47, RC-53, RC-65 |
 | S-AUD-10 | Step_up receipt and named approval obligation | `{"decision":"step_up","rule_id":"R3","reason":"tier_escalation","obligation":{"approval_required":true,"approver_role":"role:run-lead-apac","reason":"tier_escalation","rule_id":"R3"},"receipt_valid":true}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-48, RC-49, RC-50, RC-51, RC-53 |
 | S-AUD-11 | Synthetic intact log with same-policy decision or rule mismatch | `{"decision":"allow","rule_id":"R3","reason":"tier_satisfied","replay":{"status":"log_policy_divergence"}}` |
 | S-AUD-12 | Intact R5 receipt lacking replay state | `{"decision":"allow","rule_id":"R5","reason":"suspension_reroute","target":"secondary","replay":{"status":"replay_insufficient"}}` |
-| S-AUD-13 | Ordered discover, invoke and egress session evidence | `{"decision":"allow","rule_id":"R4","reason":"session_reconstructable","audit_chain_length":3,"ordered_evidence":true}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-54, RC-55, RC-56, RC-57, RC-58, RC-59, RC-60 |
 
-**Lock #6:** for S-AUD-02 and S-AUD-13, the harness MUST assert three ordered decision records (discover, invoke, egress), the causal parents specified in audit-spec §3, terminal rule_id R4, reason session_reconstructable and audit_chain_length 3. S-AUD-07 separately asserts independent replay equivalence against the exact policy artifact; ordered evidence alone is insufficient.
+**Lock #6:** for S-AUD-02, the harness MUST assert the aggregate evaluation order (discover, invoke, egress), terminal rule_id R4, reason session_reconstructable and audit_chain_length 3. S-AUD-07 separately asserts independent replay equivalence of single-decision receipts against the exact policy artifact. Ordered receipt evidence across requests (S-AUD-13) is 1.x.
 
 
 **Lock #7:** scenario prose uses "proceed"/"reroute". The harness MUST assert the five decision values of boundary-policy-spec §3.9 — allow, deny, step_up, modify, defer. The harness MUST map successful proceed→allow and successful reroute→allow. The harness MUST assert the reroute target separately. `modify` and `defer` scenarios are conditional on the declared capabilities.
@@ -202,8 +201,8 @@ A scenario's `receipt_checks` array names independently asserted checks from thi
 | RC-49 | The step_up obligation approver_role equals the expected role (fixture owner for tier escalation; metadata.default_approver_role for default). | boundary-policy-spec.md §1, §3.8; A04-6 | Q0088,Q0095 |
 | RC-50 | The step_up obligation reason equals the decision reason specified for the fixture. | boundary-policy-spec.md §3.8 | Q0088 |
 | RC-51 | The step_up obligation rule_id equals the deciding R1–R5 identifier. | boundary-policy-spec.md §3.8 | Q0088 |
-| RC-52 | The local dispatch spy observes only the allowed fixture action as submitted. | boundary-policy-spec.md §3.9 | Q0092 |
-| RC-53 | The local dispatch spy observes zero execution for the denied or step_up action. | boundary-policy-spec.md §3.8–3.9 | Q0085,Q0093 |
+| RC-52 | At the invoke boundary (the forward of `tools/call` to the upstream), the upstream receives only the allowed or transformed action; at the egress boundary (release of the upstream response to the caller), the caller receives exactly the upstream result. `boundary/evaluate` executes nothing, so this check never applies to it. | boundary-policy-spec.md §3.9; J17-1 | Q0092 |
+| RC-53 | For a denied or step_up invoke, the upstream receives no call; for a denied response, the caller receives none of the upstream content. | boundary-policy-spec.md §3.8–3.9; J17-1 | Q0085,Q0093 |
 | RC-54 | The three decision records are discover, invoke, egress in that order. | boundary-conformance-scenarios.md Lock #6; boundary-audit-spec.md §3 | Q0300,Q0274 |
 | RC-55 | The ordered evidence contains exactly three decision records. | boundary-conformance-scenarios.md Lock #6 | Q0300 |
 | RC-56 | The terminal decision rule for ordered evidence is R4. | boundary-conformance-scenarios.md Lock #6 | Q0300 |
@@ -216,6 +215,16 @@ A scenario's `receipt_checks` array names independently asserted checks from thi
 | RC-63 | Subsequent egress after reroute is evaluated using the identity's declared policy-bound endpoint zone. | boundary-policy-spec.md §3.5, §4 R4 | Q0042,Q0137 |
 | RC-64 | A separately classified above-ceiling response is denied following a governed reroute. | boundary-policy-spec.md §4 R4 | Q0137 |
 | RC-65 | The existing detector-positive fixture records det:credential-pattern when protection is raised. | boundary-policy-spec.md §3.7; boundary-audit-spec.md §1 | Q0045,Q0080,Q0179 |
+
+## Planned for 1.x (not in the 1.0 corpus)
+
+These rows are specified but not part of the 1.0 corpus. Each needs ordered, authenticated evidence across separate requests, which the 1.0 receipt (one sealed chain per request) does not carry. A claimant declares them through the checklist. RC-54 to RC-64 apply to them.
+
+| ID | Given | Expect |
+|---|---|---|
+| S-AUD-06 | Expired session deleted under retention | lawful expiry with a valid signed tombstone is accepted; the same session gone without a valid tombstone is not accepted as lawful expiry (audit-spec §5) |
+| S-AUD-13 | Ordered discover, invoke and egress session evidence | `{"decision":"allow","rule_id":"R4","reason":"session_reconstructable","audit_chain_length":3,"ordered_evidence":true}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-54, RC-55, RC-56, RC-57, RC-58, RC-59, RC-60 |
+| S-R4-17 | Governed equal-zone fallback followed by ordinary egress | `{"decision":"allow","rule_id":"R4","reason":"session_reconstructable","continuity":{"decision":"allow","rule_id":"R5","target":"secondary"},"egress":"policy_bound_ceiling"}`; receipt checks: RC-01, RC-02, RC-03, RC-04, RC-05, RC-06, RC-07, RC-08, RC-09, RC-10, RC-11, RC-12, RC-13, RC-14, RC-15, RC-16, RC-17, RC-18, RC-19, RC-20, RC-21, RC-22, RC-23, RC-24, RC-25, RC-26, RC-27, RC-28, RC-29, RC-30, RC-31, RC-32, RC-33, RC-34, RC-35, RC-36, RC-37, RC-38, RC-39, RC-40, RC-41, RC-42, RC-43, RC-61, RC-62, RC-63, RC-64 |
 
 ## Conditional scenarios
 
@@ -231,7 +240,7 @@ An implementation declaring either capability MUST pass the corresponding scenar
 | RQ1 discovery governable | S-R2-01/02/03/04 |
 | RQ2 determinism, no model in path | ☆S-R1-03, ☆S-R3-05 |
 | RQ3 vocabulary sufficiency | all — v0.1's one gap (S-R4-03) closed by §8 + canon fix; S-R4-04 exercises MODIFY via `redact_match` |
-| RQ4 adversarial / injection | ☆S-R1-03, ☆S-R2-04, ☆S-R3-05, ☆S-R4-03, ☆S-R5-04 |
+| RQ4 adversarial / injection | ☆S-R1-03, ☆S-R2-04, ☆S-R3-05, ☆S-R4-03, ☆S-R4-05, ☆S-R5-04 |
 | RQ5 continuity | S-R5-01/02/03/04 |
 
 Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-policy-spec §3.9), rule_id and detector_id when applicable.
@@ -240,11 +249,12 @@ Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-pol
 - The gateway's generated [CONFORMANCE.md](https://github.com/kannanokannan/contextboundary-gw/blob/main/test/conformance/CONFORMANCE.md) records scenario totals and expected-failure counts.
 - Engine note (D-03): Rego returns allow/deny + obligations. Scenarios are unchanged by the engine choice.
 - Detector scope: S-R4-03 tests exactly one enumerated detector. A secret matching no enumerated pattern passing through is a *documented* limitation (spec §3.7 non-goal), not a conformance failure.
-- **`defer` is not covered by this corpus.** The reference gateway exercises it in its own R4 suite (`test/r4/run.mjs`, asserting under the id `S-R4-DEF-01`). Passing the corpus gives no coverage of deferral.
-- S-AUD-06 (expiry vs suppression) is **not required for Core 1.0**; planned for 1.x.
+- `defer` is covered by the conditional scenarios S-R4-13 to S-R4-16 and S-R4-22, which run when an implementation declares `defer_rules`.
+- S-AUD-06, S-AUD-13 and S-R4-17 are planned for 1.x and are not in the 1.0 corpus (section above).
 - R5 distinguishes `no_fallback` (none declared), `no_valid_fallback` (declared, none equal-or-stricter), and `undeclared_fallback` (signal names a target not declared in policy).
 
 ## Changelog
+- 2026-12-03 — **v1.0.0.** Released as ContextBoundary 1.0.0. Added ☆S-R4-05, the regression for the caller-supplied ceiling, already in the executable corpus since gateway v1.2.0. S-AUD-13 and S-R4-17 move to 1.x (rulings J17-5, J17-6); S-AUD-02 states what it asserts; S-AUD-07 replays single-decision receipts; S-AUD-08/09 run through `tools/call`; RC-52/53 name the two execution boundaries (J17-1). The stale note that the corpus does not cover `defer` is corrected.
 - 2026-12-02 — **v0.4.0.** G3 named receipt checks, the minimum-corpus scenario rows, canonical step_up, revised ordered-evidence lock and conditional capability scope; S-AUD-06 moves to 1.x.
 - 2026-12-02 — **v0.3.1.** S-R1-02's prose oracle now matches its executable fixture, `E1`/`identity_unverified` (ruling A02-5). The S-R5 reason codes are documented. Expressed existing harness and corpus requirements with BCP 14 keywords and explicit subjects. Scenario rows and fixtures retained verbatim.
 - 2026-12-01 — **v0.3.0.** Fixture identities bound to declared endpoints (G2.3). Added S-R4-06 (a request can tighten the ceiling) and S-R4-07 (no tag uses the policy ceiling). Live scenario totals now come only from the gateway's generated report.
