@@ -2,7 +2,7 @@
 
 **AI Data Egress Governance Specification**
 
-Version: 0.2 (2026-12-02) · Read time: ~12 minutes · License: Apache 2.0
+Version: 1.0.0 (2026-12-03) · Read time: ~12 minutes · License: Apache 2.0
 
 ---
 
@@ -191,4 +191,5 @@ The adopting organization MUST keep runtime placement decisions (Sthala) distinc
 
 ## Changelog
 
+- 2026-12-03 — v1.0.0. Released as ContextBoundary 1.0.0. No requirement changed from 0.2.
 - 2026-12-02 — v0.2. G2.8 keyword pass on organizational obligations; the Five Boundary Zones, Audit Profiles and Endpoint Atlas are marked informative.

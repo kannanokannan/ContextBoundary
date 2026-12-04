@@ -4,7 +4,7 @@ When AI systems process data, that data moves — into prompts, embeddings, logs
 
 ContextBoundary is the egress governance specification that closes it. Deployment-agnostic, regulatory-mapped, enforceable at the network layer.
 
-Version: 0.1 · License: Apache 2.0 · [Not the DDD term, UIKit API, or video alignment research](https://github.com/kannanokannan/ContextBoundary)
+Version: 1.0.0 (2026-12-03, [`RELEASES.md`](./RELEASES.md)) · License: Apache 2.0 · [Not the DDD term, UIKit API, or video alignment research](https://github.com/kannanokannan/ContextBoundary)
 
 ---
 
@@ -145,12 +145,12 @@ ContextBoundary is the specification. Runtime products (firewalls, gateways, pro
 
 ---
 
-## Hero Artifacts in v0.1
+## Hero Artifacts
 
 1. **The Boundary Diagram** — the five-zone canonical view
 2. **Egress Tier Classification** — Tier I / II / III definitions and routing rules
 3. **Vendor Tier Responsibility Matrix** — pipeline stages mapped to vendor zones
-4. **Audit Profiles** — regulation-specific overlays (v0.1 ships with GDPR)
+4. **Audit Profiles** — regulation-specific overlays (ships with GDPR)
 5. **Endpoint Atlas** — registry classifying common AI vendors and services by zone
 6. **ContextOps Mapping** — bridge to the organisational governance layer
 
@@ -168,9 +168,10 @@ All three are buyable outcomes. ContextBoundary makes the diagnosis legible.
 
 ---
 
-## What is in v0.1
+## What is in 1.0
 
 - Core framework specification ([FRAMEWORK.md](./FRAMEWORK.md))
+- Conformance clause and declaration checklist ([CONFORMANCE.md](./CONFORMANCE.md), [CONFORMANCE-CHECKLIST.md](./CONFORMANCE-CHECKLIST.md)); release record ([RELEASES.md](./RELEASES.md))
 - Architecture documentation: boundary diagram, tier classification, vendor tier matrix
 - One complete Audit Profile: GDPR
 - Endpoint Atlas with starter vendor entries
@@ -257,7 +258,7 @@ Use ContextBoundary to make the boundary visible. The decisions about what to do
 
 ---
 
-ContextBoundary v0.1. Licensed under Apache 2.0. Feedback welcome via GitHub Issues.
+ContextBoundary 1.0.0. Licensed under Apache 2.0. Feedback welcome via GitHub Issues.
 
 ---
 

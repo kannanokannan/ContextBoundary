@@ -1,7 +1,7 @@
 # Boundary Policy Schema (D1)
 
 **ContextBoundary — machine-checkable policy vocabulary.**
-Version: 0.6.0 (2026-12-02) · Status: §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; R4 ceiling bound to the identity's endpoint (G2.3) 12-01; BCP 14 keywords throughout (G2.8) 12-02; **canonical `step_up`, R5 codes (G3) 12-02** · License: Apache 2.0
+Version: 1.0.0 (2026-12-03) · Status: **released as ContextBoundary 1.0.0** 2026-12-03; §8 ratified 07-08; egress-tier direction corrected to canon 07-09; decision vocabulary §3.9 added 09-20; detectors defined (§3.7) 12-01; R4 ceiling bound to the identity's endpoint (G2.3) 12-01; BCP 14 keywords throughout (G2.8) 12-02; **canonical `step_up`, R5 codes (G3) 12-02** · License: Apache 2.0
 
 Supersedes v0.5.0. G3 aligns the canonical decision vocabulary, default handling and R5 denial codes with the ratified A-04 rulings.
 
@@ -378,6 +378,7 @@ Notes:
 - Q4 egress: the implementation MUST use the declared floor (§3.7). Detectors MUST NOT lower protection. The implementation MUST escalate uncertainty. General DLP is outside the scope.
 
 ## Changelog
+- 2026-12-03 — **v1.0.0.** Released as ContextBoundary 1.0.0. No requirement changed from 0.6.0.
 - 2026-12-02 — **v0.6.0.** G3: `step_up` replaces `approve` (A02-3, A04-5), with `approve` kept as a deprecated source alias; a `step_up` default holds unmatched actions under `metadata.default_approver_role` (A04-6); R5 names three denial codes (A04-3). Drafted by Hanuman, finalised by Chanakya.
 - 2026-12-02 — **v0.5.0.** G2.8 BCP 14 keyword pass: every requirement carries one keyword and a named subject (implementation, compiler, validator, policy author, caller); examples, notes and the changelog are declared informative. No requirement added or removed; no intended strength change. Three strength questions resolved: closed by default is MUST NOT allow; `default_decision` MUST be `deny` or `approve`; the detector set SHOULD stay small. R1 identity outcome aligned with the gateway (A02-5: `E1`/`identity_unverified`). Drafted by Hanuman, finalised by Chanakya.
 - 2026-12-01 — **v0.4.0.** Breaking: identities require a declared receiving endpoint (`identities[].endpoint`). R4 derives the response ceiling from that endpoint's zone; an action-supplied `crossing_egress_tier` can only tighten it, and `null` equals omitted. Fixes the caller-supplied ceiling (G2.3; external reviews Kimi 1.1, Astra B01). Option B, an explicit `crossings:` block, is parked.

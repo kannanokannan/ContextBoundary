@@ -1,12 +1,12 @@
 # Conformance checklist — ContextBoundary 1.0
 
-Version: 1.0.0-draft (2026-12-03). Pairs with `CONFORMANCE.md` 1.0.0-draft. Becomes 1.0.0 with the Core 1.0 manifest.
+Version: 1.0.0 (2026-12-03). Pairs with `CONFORMANCE.md` 1.0.0. Released with ContextBoundary 1.0.0 (`RELEASES.md`).
 
 This is the checklist a claimant declares against under `CONFORMANCE.md` §3.4 and §5. Every item is a requirement that the 1.0 corpus does **not** test. A claimant marks each one `implemented`, `not_implemented` or `not_applicable` (with a one-line reason). **A declaration is the claimant's statement. Nobody verifies it**, and the claim keeps it apart from the corpus result (`CONFORMANCE.md` §4).
 
 **Plan** says what happens next to each item: *1.x test planned* means a scenario is intended in a later corpus, and the item then leaves this list; *declaration only* means a scenario is not planned.
 
-**Derivation.** Generated from the A-04 gap triage (2026-12-02): every requirement classed `1.x` or `declare-only`, plus those whose only planned test was S-AUD-06 (moved to 1.x by ruling A04-4). Requirements that bind the test harness rather than the claimant, and `MAY` statements, are left out. A requirement restated in more than one place is one item citing every source. The Q-ids are A-04 row ids. The wording of each item paraphrases its source; **the cited section governs.**
+**Derivation.** Generated from the A-04 gap triage (2026-12-02): every requirement classed `1.x` or `declare-only`, plus those whose only planned test was S-AUD-06 (moved to 1.x by ruling A04-4) or S-R4-17 (ruling J17-6). Requirements that bind the test harness rather than the claimant, and `MAY` statements, are left out. A requirement restated in more than one place is one item citing every source. The Q-ids are A-04 row ids. The wording of each item paraphrases its source; **the cited section governs.**
 
 ## Implementation class
 
@@ -77,6 +77,7 @@ This is the checklist a claimant declares against under `CONFORMANCE.md` §3.4 a
 | D-063 | **MUST** (implementation) map envelope bands to analytics blobs, doubles and indexes | audit-spec §7 Sink neutrality + profiles (Q0270) | declaration only |
 | D-064 | **MUST** (implementation) bind every agent-to-agent invocation to calling agent accountable identity | agent-authority-enforcement Three controls (Q0339) | 1.x test planned |
 | D-065 | **MUST** (implementation) enforce authority through the three controls on existing axes | agent-authority-enforcement Mapping to the existing model; agent-authority-enforcement What this is NOT (Q0350,Q0351) | declaration only |
+| D-072 | **MUST** (implementation) keep using the identity's declared endpoint ceiling after a reroute | policy-spec §3.5 endpoints (Q0042) | 1.x test planned (was S-R4-17) |
 
 ## Verifier class
 
