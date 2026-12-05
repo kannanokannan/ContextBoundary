@@ -4,7 +4,7 @@ When AI systems process data, that data moves — into prompts, embeddings, logs
 
 ContextBoundary is the egress governance specification that closes it. Deployment-agnostic, regulatory-mapped, enforceable at the network layer.
 
-Version: 1.0.0 (2026-12-03, [`RELEASES.md`](./RELEASES.md)) · License: Apache 2.0 · [Not the DDD term, UIKit API, or video alignment research](https://github.com/kannanokannan/ContextBoundary)
+Version: 1.1.0 (2026-12-05, [`RELEASES.md`](./RELEASES.md)) · License: Apache 2.0 · [Not the DDD term, UIKit API, or video alignment research](https://github.com/kannanokannan/ContextBoundary)
 
 ---
 
@@ -258,7 +258,7 @@ Use ContextBoundary to make the boundary visible. The decisions about what to do
 
 ---
 
-ContextBoundary 1.0.0. Licensed under Apache 2.0. Feedback welcome via GitHub Issues.
+ContextBoundary 1.1.0. Licensed under Apache 2.0. Feedback welcome via GitHub Issues.
 
 ---
 

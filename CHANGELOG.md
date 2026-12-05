@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-05 — **ContextBoundary 1.1.0.** A corpus release: five S-MED mediation scenarios for closed by default at the router; the corpus is pinned at contextboundary-gw v2.1.1. Gateway v2.0.0 fails them (ledger #43). No requirement changed.
 - 2026-12-05 — AARM gap analysis refreshed against gateway v2.1.0 (G4): the status history in §2.1, R1 complete from v2.1.0, and the R2/R3 scope. Informative; no normative document changed.
 - 2026-12-03 — **ContextBoundary 1.0.0.** Every normative document is at 1.0.0 and pinned in `RELEASES.md`, with the conformance corpus at contextboundary-gw v2.0.0. Before the cut: ☆S-R4-05 added to the scenario prose; S-AUD-13 and S-R4-17 moved to 1.x; RC-52/53 and audit-spec §5 updated for the response path (J17 rulings); checklist item D-072 added. Core 1.0 is not cut: ContextOps is still 0.x.
 - 2026-12-03 — `CONFORMANCE-CHECKLIST.md` (1.0.0-draft): the 1.0 declaration checklist, generated from the A-04 gap triage; `CONFORMANCE.md` §5 names it.

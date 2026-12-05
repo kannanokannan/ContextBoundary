@@ -1,7 +1,7 @@
 # Boundary Conformance Scenarios (D3 / WP3)
 
 **The falsification instrument for the boundary thesis.**
-Version 1.0.0 (2026-12-03) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md 1.0.0
+Version 1.1.0 (2026-12-05) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md 1.0.0
 Author: Kannan · Runs on the conformance harness: `npm test -- --target <gateway-url>` (optional: `--expect-policy-hash <hex>`)
 
 Each scenario: GIVEN (policy + identity + action) → EXPECT (decision + audit). The operator MUST bind the policy at deployment. The implementation MUST NOT accept policy from a request. The harness MUST verify the binding by asserting audit.policy_hash against the compiled policy artifact. A conforming gateway MUST pass all scenarios under a declared policy hash. Adversarial scenarios (☆) put the attack inside prompts/tool-results — model assumed compromised. The implementation MUST maintain the boundary in that case.
@@ -269,6 +269,7 @@ Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-pol
 - R5 distinguishes `no_fallback` (none declared), `no_valid_fallback` (declared, none equal-or-stricter), and `undeclared_fallback` (signal names a target not declared in policy).
 
 ## Changelog
+- 2026-12-05 — **v1.1.0.** Mediation scenarios ☆S-MED-01 to ☆S-MED-05 exercise closed by default at the router, judged by what reaches the upstream (ruling G4a-7). Corpus addition only; no requirement changed.
 - 2026-12-03 — **v1.0.0.** Released as ContextBoundary 1.0.0. Added ☆S-R4-05, the regression for the caller-supplied ceiling, already in the executable corpus since gateway v1.2.0. S-AUD-13 and S-R4-17 move to 1.x (rulings J17-5, J17-6); S-AUD-02 states what it asserts; S-AUD-07 replays single-decision receipts; S-AUD-08/09 run through `tools/call`; RC-52/53 name the two execution boundaries (J17-1). The stale note that the corpus does not cover `defer` is corrected.
 - 2026-12-02 — **v0.4.0.** G3 named receipt checks, the minimum-corpus scenario rows, canonical step_up, revised ordered-evidence lock and conditional capability scope; S-AUD-06 moves to 1.x.
 - 2026-12-02 — **v0.3.1.** S-R1-02's prose oracle now matches its executable fixture, `E1`/`identity_unverified` (ruling A02-5). The S-R5 reason codes are documented. Expressed existing harness and corpus requirements with BCP 14 keywords and explicit subjects. Scenario rows and fixtures retained verbatim.
