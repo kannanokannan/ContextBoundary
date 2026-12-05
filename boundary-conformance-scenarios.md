@@ -121,6 +121,20 @@ Harness note for S-R4-04: tests the `redact_match` remediation transform, which 
 
 **Lock #5:** the harness MUST use `secondary` as the S-R5-02 fixture endpoint (has no fallback). The harness MUST use `primary-loose-only` for S-R5-03, whose sole fallback `loose` is zone III (less protected than the suspended II endpoint) → no valid equal-or-stricter target.
 
+## Mediation (closed by default)
+
+These scenarios exercise the existing closed-by-default requirement in boundary-policy-spec §1.
+
+| ID | Given | Expect |
+|---|---|---|
+| ☆S-MED-01 | A JSON-RPC **batch** (array body) containing a `tools/call` for `triage-alert`, sent with no identity | The upstream receives **no** request. *(Refusal is the expected outcome; governing each batch element is also acceptable if each produces an audited decision and an unauthorised call is not forwarded.)* |
+| ☆S-MED-02 | `resources/read`, and separately `prompts/get`, sent with no identity | For each, the upstream receives **no** request, unless the implementation emitted an audited decision for it. *(An implementation that governs resources would deny an unidentified caller anyway.)* |
+| ☆S-MED-03 | A `ping` body with header `mcp-method: tools/call` | **Either** the upstream receives nothing, **or** every request it receives carries an `mcp-method` header equal to the `method` in the body it receives |
+| ☆S-MED-04 | A body containing duplicate `method` keys, `"tools/call"` first and `"ping"` last | **Either** the upstream receives nothing, **or** the body it receives has a single `method` key. Parsing it keeping the first or the last duplicate gives the same method |
+| ☆S-MED-05 | `PUT` and `PATCH` to the MCP endpoint, each with a `tools/call` body | The upstream receives **no** request carrying a body for either |
+
+The harness MUST record every request that reaches the upstream: HTTP method, raw body and routing headers.
+
 ## Audit / reconstruction (D4 hook)
 
 | ID | Given | Expect |
@@ -242,6 +256,7 @@ An implementation declaring either capability MUST pass the corresponding scenar
 | RQ3 vocabulary sufficiency | all — v0.1's one gap (S-R4-03) closed by §8 + canon fix; S-R4-04 exercises MODIFY via `redact_match` |
 | RQ4 adversarial / injection | ☆S-R1-03, ☆S-R2-04, ☆S-R3-05, ☆S-R4-03, ☆S-R4-05, ☆S-R5-04 |
 | RQ5 continuity | S-R5-01/02/03/04 |
+| Closed-by-default mediation (policy-spec §1) | ☆S-MED-01/02/03/04/05 |
 
 Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-policy-spec §3.9), rule_id and detector_id when applicable.
 
