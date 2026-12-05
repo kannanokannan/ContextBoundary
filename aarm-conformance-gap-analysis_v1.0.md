@@ -4,11 +4,11 @@
 
 > **Honesty boundary.** The reference gateway is verifiable from a clean clone; production deployment remains pending. R6 proves that the registered agent key signed an action, not the human principal behind it. Production operation and independent CSA TWG evidence review remain required before any AARM conformance claim. No AARM approval claim is made. The pre-v1.1 analysis below is retained as historical context and is superseded where it describes R2/R3/R4/R6 as unfinished.
 
-> **Refreshed 2026-11-29.** AARM v1.0 (February 2026) is still the current specification; aarm.dev lists v2.0 as planned, adding multi-agent coordination and long-horizon task governance, with no date. The registry lists 126 builders, 11 of them conformant (6 Extended, 5 Core). ContextBoundary is not listed. The implementation status above is unchanged. This refresh adds T7 to §5, the organisational prerequisites to §1 and §7, and a comparator in §10.
+> **Refreshed 2026-12-05 against gateway v2.1.0.** AARM v1.0 (February 2026) is still the current specification; v2.0 is planned, with no date. AARM R1 requires the control plane to "intercept every agent-initiated action before it is executed". Until gateway v2.1.0 the reference gateway forwarded JSON-RPC batches and every MCP method other than tool calls and discovery unevaluated (gateway `SECURITY.md`). **The R1–R6 statement above therefore holds for gateway v2.1.0 and later; for earlier releases it overstated R1.** §2.1 records the history. The 2026-11-29 refresh added T7 (§5), the organisational prerequisites (§1, §7) and the comparator (§10).
 
 **Where ContextBoundary stands against the standard we've decided to conform to (D-04).**
 Version 1.0 (2026-07-11) · Author: Kannan · Source: AARM v1.0 (CSA TWG, Errico, Feb 2026, arXiv:2602.09433, CC BY 4.0), archived at references/aarm/2026-07-11_aarm.dev_spec_v1.0.txt
-Status: updated 2026-07-26: deterministic R3 reading is implemented; R1–R6 are implemented and CI-verified; R7 remains a designed deterministic divergence; R8 is implemented. Egress-sovereignty and vendor-continuity remain profile extensions. Production operation and independent CSA TWG evidence review remain before any AARM conformance claim.
+Status: updated 2026-07-26: deterministic R3 reading is implemented; R1–R6 are implemented and CI-verified; R7 remains a designed deterministic divergence; R8 is implemented. Egress-sovereignty and vendor-continuity remain profile extensions. Production operation and independent CSA TWG evidence review remain before any AARM conformance claim. Refreshed 2026-12-05: R1 is complete from gateway v2.1.0 (§2.1).
 
 ---
 
@@ -33,15 +33,27 @@ The D-04 pivot is now implemented rather than merely a documentation reframe. Eg
 
 | AARM req | Our mechanism | Status | Scope note |
 |---|---|---|---|
-| **R1** Pre-execution interception (MUST) | contextboundary-gw evaluates all MCP discovery and call paths before forwarding | **Implemented + CI-verified** | Gateway topology still requires a no-bypass deployment configuration. |
+| **R1** Pre-execution interception (MUST) | contextboundary-gw v2.1.0 evaluates `tools/call`, `tools/list` and discovery before forwarding. The router is closed by default: only `initialize`, `ping` and `notifications/*` pass through unevaluated, and they carry no tool, resource or prompt content. Batches, resources, prompts and every other method are refused | **Implemented + CI-verified (v2.1.0)** | Incomplete before v2.1.0 (§2.1). Interception covers MCP traffic through the gateway; a no-bypass deployment remains the operator's configuration. |
 | **R2** Context accumulation — intent + prior actions + thread, available to policy eval (MUST) | Frozen session envelope, envelope hash, and prior-action trace are supplied to evaluation | **Implemented + CI-verified** | The owner-declared envelope is frozen at session start. |
-| **R3** Policy eval with **intent alignment** (MUST) — actions evaluated in isolation do NOT satisfy | Base policy runs first; the owner-declared envelope can only narrow authority | **Implemented + CI-verified** | The deterministic reading of stated intent is the declared authorization envelope. |
+| **R3** Policy eval with **intent alignment** (MUST) — actions evaluated in isolation do NOT satisfy | Base policy runs first; the owner-declared envelope can only narrow authority | **Implemented + CI-verified** | The deterministic reading of stated intent is the declared authorization envelope. Implemented by the gateway's intent-envelope subsystem, which ContextBoundary 1.0 does not specify (§2.1). |
 | **R4** Five decisions ALLOW/DENY/MODIFY/STEP_UP/DEFER (MUST) | Declared deterministic transforms support MODIFY; durable condition-gated records support DEFER | **Implemented + CI-verified** | MODIFY is allowlisted and narrowing-only; DEFER never executes until a fresh re-evaluation. |
-| **R5** Tamper-evident receipts — action/decision/timestamp/policy-context, verifiable (MUST) | D4 hash chain with Ed25519 seal, replay inputs, and public-key verification | **Implemented + CI-verified** | Third-party receipt verification uses public keys only. |
+| **R5** Tamper-evident receipts — action/decision/timestamp/policy-context, verifiable (MUST) | D4 hash chain with Ed25519 seal, replay inputs, and public-key verification | **Implemented + CI-verified** | Third-party receipt verification uses public keys only. Each request is one sealed chain; ordered evidence across requests is planned for ContextBoundary 1.x. |
 | **R6** Identity binding — receipt **cryptographically bound to agent identity**, non-repudiation (MUST) | Agent-held Ed25519 action signatures, key rotation, nonce replay protection, and Ed25519 gateway seal | **Implemented + CI-verified** | Proves the registered agent key signed the action, not the human principal behind it. |
 | **R7** Semantic distance tracking (SHOULD, addresses T6 drift) | Deterministic envelope-drift counting | **Designed deterministic divergence** | No semantic or model-in-path mechanism; do not make an AARM Extended claim. |
 | **R8** Telemetry export, OpenTelemetry (SHOULD) | Non-authoritative OTLP/HTTP mirror; JSONL receipts remain the system of record | **Implemented + CI-verified** | Export failure never blocks or drops a receipt. |
 | **R9** Least-privilege at execution (SHOULD) | A3 Least Agency, tier gates, discovery filtering (E3), trusted_sources | **Partial, deployment-dependent** | Tool-access scoping is implemented; per-action credential scoping remains deployment configuration. |
+
+### 2.1 Status history of the reference gateway (refreshed 2026-12-05)
+
+| Gateway | What changed | Effect on this analysis |
+|---|---|---|
+| v1.2.0 (2026-12-01) | The R4 egress ceiling comes from the identity's policy-bound endpoint, not the request | Egress tiers are a ContextBoundary extension, not AARM R4. Affects the T3 claim in §5 |
+| v2.0.0 (2026-12-03) | `tools/call` responses are classified under R4 before release; `step_up` replaces `approve` on the wire | Before v2.0.0, T3 coverage applied only to egress actions submitted to `boundary/evaluate`, not to live tool responses |
+| v2.1.0 (2026-12-05) | The router is closed by default: batches rejected, ungoverned methods refused, header and body must agree, pass-through re-serialized | **R1 is complete from v2.1.0.** Before it, requests outside the governed methods reached the upstream without interception |
+
+All three were found by this project's own review and fixed before any known deployment. Each is recorded in the gateway's `SECURITY.md` and in the public error ledger. The 2026-07-26 status statement was accurate about the mechanisms it named, and wrong about how complete they were.
+
+**Scope of the status.** R2 and R3 are implemented by the gateway's intent-envelope subsystem, which ContextBoundary 1.0 does not specify (README, "Normative status of each document"). The R1–R6 status is a property of the reference gateway, not of the ContextBoundary specification. A second implementation that conforms to ContextBoundary 1.0 is not thereby AARM-aligned, and the reverse holds too (`CONFORMANCE.md` §6).
 
 ## 3. The crux: R2/R3 and the determinism tension
 
@@ -65,7 +77,7 @@ All five decisions are implemented and CI-verified. The implementation does not 
 
 ## 5. Threat coverage (our mechanisms vs AARM's eleven)
 
-Strong: **T1** prompt injection (payload-ignored identity/tier), **T2** confused deputy (source-trust + identity binding), **T3** data exfiltration (egress tiers + detectors — our *extension* strength), **T8** over-privileged creds (least-agency/tier), **T11** malicious tool output (egress detectors on responses + trusted_sources).
+Strong: **T1** prompt injection (payload-ignored identity/tier), **T2** confused deputy (source-trust + identity binding), **T3** data exfiltration (egress tiers + detectors — our *extension* strength), **T8** over-privileged creds (least-agency/tier), **T11** malicious tool output (egress detectors on responses + trusted_sources). T3 covers live tool responses from gateway v2.0.0; earlier releases classified only egress actions submitted for evaluation.
 
 Profile-scoped limits remain: **T4** goal hijacking, **T5** memory poisoning, and **T6** intent drift are bounded by R2/R3 at the declared envelope, while semantic drift inside the envelope remains out of scope. **T9** side-channel and **T10** environmental manipulation remain deployment and threat-model concerns; T10 is partly caught by response detectors. The threat model must describe these limits rather than imply semantic coverage.
 
@@ -81,7 +93,7 @@ These three are the substance of "ContextBoundary as an AARM profile" (#2).
 
 ## 7. Implementation status and review path
 
-- **AARM Core (R1–R6): implemented and CI-verified.** The gateway implements transparent interception, session context, declared-intent evaluation, all five decisions, tamper-evident receipts, and per-agent cryptographic identity binding.
+- **AARM Core (R1–R6): implemented and CI-verified as of gateway v2.1.0** (R1 complete from v2.1.0, §2.1). The gateway implements transparent interception, session context, declared-intent evaluation, all five decisions, tamper-evident receipts, and per-agent cryptographic identity binding.
 - **Strict-determinism profile:** R7 semantic distance is a designed divergence using deterministic envelope-drift counting. R8 OpenTelemetry export is implemented. R9 remains deployment-dependent for per-action credential scoping.
 - **Independent review remains pending.** Production operation with real workloads and CSA TWG evidence review remain required before any AARM conformance claim. The reference gateway is verifiable from a clean clone but is not deployed as a live production service.
 - **The organisational prerequisites in §1 are not met today:** no production customers and no security certification. These are the gating items, not the code.
@@ -109,10 +121,11 @@ The R2/R3 session envelope, R4 MODIFY/DEFER outcomes, R6 per-agent identity bind
 ## 9. Ratified status
 
 - The deterministic reading of R3 (intent = a declared envelope) is the profile's implemented core stance.
-- All AARM Core mechanisms (R1–R6) are implemented and CI-verified; this does not itself make an AARM conformance claim.
+- All AARM Core mechanisms (R1–R6) are implemented and CI-verified in gateway v2.1.0 and later; this does not itself make an AARM conformance claim.
 - Egress-sovereignty and vendor continuity remain profile *extensions*, not conformance items.
 
 ## Changelog
+- 2026-12-05 — Refresh against gateway v2.1.0 and aarm.dev (v1.0 still current; v2.0 planned). New §2.1, the status history: R1 complete only from v2.1.0, live-response T3 coverage only from v2.0.0, and the R2/R3 status scoped to the gateway's intent-envelope subsystem. R1, R3 and R5 rows, §5, §7 and §9 updated. The claim-ceiling sentence is unchanged and now carries a version.
 - 2026-11-29 — Refresh against aarm.dev. v1.0 is still current. Added T7 cross-agent propagation to §5 (previously omitted); the organisational conformance prerequisites to §1 and §7; and §10, a comparator with Microsoft's Agent Governance Toolkit. Implementation status unchanged.
 - 2026-07-26 — Ratified status update. R1–R6 implemented and CI-verified; R7 documented as a deterministic envelope-drift divergence; R8 implemented. Production operation and independent CSA TWG evidence review remain before any AARM conformance claim.
 - 2026-07-11 — v1.0. Full R1–R9 + T1–T11 pre-implementation assessment against archived AARM v1.0. It recorded R2/R3/R4/R6 as unfinished and a designed divergence on R7; those historical findings were superseded by the 2026-07-26 implementation update above.
