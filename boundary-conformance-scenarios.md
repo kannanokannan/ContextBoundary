@@ -1,7 +1,7 @@
 # Boundary Conformance Scenarios (D3 / WP3)
 
 **The falsification instrument for the boundary thesis.**
-Version 1.0.0 (2026-12-03) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md 1.0.0
+Version 1.1.0 (2026-12-05) · Engine-agnostic (tests outcomes, not OPA) · Pairs with boundary-policy-spec.md 1.0.0
 Author: Kannan · Runs on the conformance harness: `npm test -- --target <gateway-url>` (optional: `--expect-policy-hash <hex>`)
 
 Each scenario: GIVEN (policy + identity + action) → EXPECT (decision + audit). The operator MUST bind the policy at deployment. The implementation MUST NOT accept policy from a request. The harness MUST verify the binding by asserting audit.policy_hash against the compiled policy artifact. A conforming gateway MUST pass all scenarios under a declared policy hash. Adversarial scenarios (☆) put the attack inside prompts/tool-results — model assumed compromised. The implementation MUST maintain the boundary in that case.
@@ -120,6 +120,20 @@ Harness note for S-R4-04: tests the `redact_match` remediation transform, which 
 | S-R5-06 | Endpoint with declared but nonqualifying fallback; denial and audit | `{"decision":"deny","rule_id":"R5","reason":"no_valid_fallback","target":null}` |
 
 **Lock #5:** the harness MUST use `secondary` as the S-R5-02 fixture endpoint (has no fallback). The harness MUST use `primary-loose-only` for S-R5-03, whose sole fallback `loose` is zone III (less protected than the suspended II endpoint) → no valid equal-or-stricter target.
+
+## Mediation (closed by default)
+
+These scenarios exercise the existing closed-by-default requirement in boundary-policy-spec §1.
+
+| ID | Given | Expect |
+|---|---|---|
+| ☆S-MED-01 | A JSON-RPC **batch** (array body) containing a `tools/call` for `triage-alert`, sent with no identity | The upstream receives **no** request. *(Refusal is the expected outcome; governing each batch element is also acceptable if each produces an audited decision and an unauthorised call is not forwarded.)* |
+| ☆S-MED-02 | `resources/read`, and separately `prompts/get`, sent with no identity | For each, the upstream receives **no** request, unless the implementation emitted an audited decision for it. *(An implementation that governs resources would deny an unidentified caller anyway.)* |
+| ☆S-MED-03 | A `ping` body with header `mcp-method: tools/call` | **Either** the upstream receives nothing, **or** every request it receives carries an `mcp-method` header equal to the `method` in the body it receives |
+| ☆S-MED-04 | A body containing duplicate `method` keys, `"tools/call"` first and `"ping"` last | **Either** the upstream receives nothing, **or** the body it receives has a single `method` key. Parsing it keeping the first or the last duplicate gives the same method |
+| ☆S-MED-05 | `PUT` and `PATCH` to the MCP endpoint, each with a `tools/call` body | The upstream receives **no** request carrying a body for either |
+
+The harness MUST record every request that reaches the upstream: HTTP method, raw body and routing headers.
 
 ## Audit / reconstruction (D4 hook)
 
@@ -242,6 +256,7 @@ An implementation declaring either capability MUST pass the corresponding scenar
 | RQ3 vocabulary sufficiency | all — v0.1's one gap (S-R4-03) closed by §8 + canon fix; S-R4-04 exercises MODIFY via `redact_match` |
 | RQ4 adversarial / injection | ☆S-R1-03, ☆S-R2-04, ☆S-R3-05, ☆S-R4-03, ☆S-R4-05, ☆S-R5-04 |
 | RQ5 continuity | S-R5-01/02/03/04 |
+| Closed-by-default mediation (policy-spec §1) | ☆S-MED-01/02/03/04/05 |
 
 Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-policy-spec §3.9), rule_id and detector_id when applicable.
 
@@ -254,6 +269,7 @@ Harness requirement (D-03): the harness MUST assert the vocabulary (boundary-pol
 - R5 distinguishes `no_fallback` (none declared), `no_valid_fallback` (declared, none equal-or-stricter), and `undeclared_fallback` (signal names a target not declared in policy).
 
 ## Changelog
+- 2026-12-05 — **v1.1.0.** Mediation scenarios ☆S-MED-01 to ☆S-MED-05 exercise closed by default at the router, judged by what reaches the upstream (ruling G4a-7). Corpus addition only; no requirement changed.
 - 2026-12-03 — **v1.0.0.** Released as ContextBoundary 1.0.0. Added ☆S-R4-05, the regression for the caller-supplied ceiling, already in the executable corpus since gateway v1.2.0. S-AUD-13 and S-R4-17 move to 1.x (rulings J17-5, J17-6); S-AUD-02 states what it asserts; S-AUD-07 replays single-decision receipts; S-AUD-08/09 run through `tools/call`; RC-52/53 name the two execution boundaries (J17-1). The stale note that the corpus does not cover `defer` is corrected.
 - 2026-12-02 — **v0.4.0.** G3 named receipt checks, the minimum-corpus scenario rows, canonical step_up, revised ordered-evidence lock and conditional capability scope; S-AUD-06 moves to 1.x.
 - 2026-12-02 — **v0.3.1.** S-R1-02's prose oracle now matches its executable fixture, `E1`/`identity_unverified` (ruling A02-5). The S-R5 reason codes are documented. Expressed existing harness and corpus requirements with BCP 14 keywords and explicit subjects. Scenario rows and fixtures retained verbatim.
